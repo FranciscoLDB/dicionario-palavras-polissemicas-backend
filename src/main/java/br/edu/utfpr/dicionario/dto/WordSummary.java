@@ -1,5 +1,7 @@
 package br.edu.utfpr.dicionario.dto;
 
-/** Item da listagem por letra. */
-public record WordSummary(String wordId, String term, int senseCount) {
+import java.util.List;
+
+/** Item da listagem: a palavra com os sentidos aprovados, no mesmo formato do detalhe. */
+public record WordSummary(String wordId, String term, int senseCount, List<SenseResponse> senses) {
 }

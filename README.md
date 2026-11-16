@@ -10,7 +10,8 @@ Todas as rotas ficam sob `/api`.
 | Rota | Acesso | Descrição |
 |---|---|---|
 | `GET /api/health` | público | Verificação de funcionamento |
-| `GET /api/words?letter=b` | público | Palavras publicadas de uma letra (`limit`, `cursor`) |
+| `GET /api/words` | público | Todas as palavras publicadas com seus sentidos aprovados, em ordem alfabética (`limit`, `cursor`) |
+| `GET /api/words?letter=b` | público | O mesmo, só para uma letra |
 | `GET /api/words/{wordId}` | público | Palavra com os sentidos aprovados |
 | `GET /api/words/search?q=bamco` | público | Busca aproximada, até 10 resultados |
 | `POST /api/auth/register` | público | Cria uma conta `USER` não verificada e envia o link de verificação (24 h) |

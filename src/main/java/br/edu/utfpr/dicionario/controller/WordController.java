@@ -24,11 +24,12 @@ public class WordController {
         this.searchService = searchService;
     }
 
+    /** Sem {@code letter}, lista todas as palavras; com ele, só as daquela letra. */
     @GetMapping
-    public WordListResponse list(@RequestParam String letter,
+    public WordListResponse list(@RequestParam(required = false) String letter,
                                  @RequestParam(defaultValue = "" + WordService.DEFAULT_LIMIT) int limit,
                                  @RequestParam(required = false) String cursor) {
-        return wordService.listByLetter(letter, limit, cursor);
+        return wordService.list(letter, limit, cursor);
     }
 
     // Rota literal: o Spring a escolhe antes de /{wordId}.

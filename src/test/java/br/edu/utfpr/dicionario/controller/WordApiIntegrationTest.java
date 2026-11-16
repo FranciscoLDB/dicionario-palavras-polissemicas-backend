@@ -84,13 +84,90 @@ class WordApiIntegrationTest extends DynamoDbIntegrationTest {
     }
 
     @Test
-    void letraInvalidaOuAusenteRetorna400() throws Exception {
+    void letraInvalidaRetorna400() throws Exception {
         for (String letter : new String[]{"1", "ab", "", "ç"}) {
             mockMvc.perform(get("/api/words").param("letter", letter))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
         }
-        mockMvc.perform(get("/api/words")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void semLetraListaTodasAsPublicadasEmOrdemAlfabetica() throws Exception {
+        // "bala" só tem sentido pendente e fica de fora.
+        mockMvc.perform(get("/api/words"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].wordId", contains("banco", "bateria", "folha", "pena", "rede")))
+                .andExpect(jsonPath("$.items[0].term").value("Banco"))
+                .andExpect(jsonPath("$.items[0].senseCount").value(2))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+    }
+
+    @Test
+    void listagemTrazOsSentidosAprovadosSemCamposDeModeracao() throws Exception {
+        String body = mockMvc.perform(get("/api/words"))
+                .andExpect(status().isOk())
+                // mesmos sentidos, na mesma ordem, do detalhe da palavra
+                .andExpect(jsonPath("$.items[0].senses.length()").value(2))
+                .andExpect(jsonPath("$.items[0].senses[0].senseId").exists())
+                .andExpect(jsonPath("$.items[0].senses[0].title").isNotEmpty())
+                .andExpect(jsonPath("$.items[0].senses[0].explanation").isNotEmpty())
+                .andExpect(jsonPath("$.items[0].senses[0].youtubeVideoId").isNotEmpty())
+                .andExpect(jsonPath("$.items[1].senses[*].title", contains("Instrumento musical")))
+                .andReturn().getResponse().getContentAsString();
+        for (String proibido : new String[]{"status", "contribution", "reviewNote", "reviewedBy",
+                "pendingCount", "moderationQueue", "version"}) {
+            org.junit.jupiter.api.Assertions.assertFalse(body.contains("\"" + proibido + "\""),
+                    "campo proibido na listagem: " + proibido);
+        }
+
+        String detalhe = mockMvc.perform(get("/api/words/banco"))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(JsonPath.<Object>read(detalhe, "$.senses"), JsonPath.<Object>read(body, "$.items[0].senses"));
+    }
+
+    @Test
+    void semLetraPaginaAtravessandoAsLetras() throws Exception {
+        // Páginas de 2: [banco, bateria], [folha, pena], [rede]. A segunda começa em outra
+        // letra e atravessa letras vazias; a última não devolve cursor.
+        String primeira = mockMvc.perform(get("/api/words").param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].wordId", contains("banco", "bateria")))
+                .andReturn().getResponse().getContentAsString();
+        String cursor1 = JsonPath.read(primeira, "$.nextCursor");
+
+        String segunda = mockMvc.perform(get("/api/words").param("limit", "2").param("cursor", cursor1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].wordId", contains("folha", "pena")))
+                .andReturn().getResponse().getContentAsString();
+        String cursor2 = JsonPath.read(segunda, "$.nextCursor");
+
+        mockMvc.perform(get("/api/words").param("limit", "2").param("cursor", cursor2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].wordId", contains("rede")))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+    }
+
+    @Test
+    void ultimaPaginaCheiaNaoDevolveCursor() throws Exception {
+        // A letra b tem exatamente 2 publicadas; no total são 5.
+        mockMvc.perform(get("/api/words").param("letter", "b").param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].wordId", contains("banco", "bateria")))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+        mockMvc.perform(get("/api/words").param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(5))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+    }
+
+    @Test
+    void cursorDeOutraLetraRetorna400() throws Exception {
+        String pagina = mockMvc.perform(get("/api/words").param("limit", "3"))
+                .andReturn().getResponse().getContentAsString();
+        String cursorNaLetraF = JsonPath.read(pagina, "$.nextCursor");
+        mockMvc.perform(get("/api/words").param("letter", "b").param("cursor", cursorNaLetraF))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

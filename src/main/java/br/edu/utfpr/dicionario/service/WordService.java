@@ -43,20 +43,50 @@ public class WordService {
         this.imagesBaseUrl = imagesBaseUrl.replaceAll("/+$", "");
     }
 
-    public WordListResponse listByLetter(String letterParam, int limit, String cursor) {
-        String letter = letterParam == null ? "" : letterParam.strip().toLowerCase(Locale.ROOT);
-        if (!letter.matches("[a-z]")) {
-            throw badRequest("O parâmetro 'letter' deve ser uma letra de a a z.");
+    /**
+     * Palavras publicadas em ordem alfabética: as de uma letra, ou todas quando
+     * {@code letterParam} é nulo (parâmetro não enviado).
+     */
+    public WordListResponse list(String letterParam, int limit, String cursor) {
+        String letter = null;
+        if (letterParam != null) {
+            letter = letterParam.strip().toLowerCase(Locale.ROOT);
+            if (!letter.matches("[a-z]")) {
+                throw badRequest("O parâmetro 'letter' deve ser uma letra de a a z.");
+            }
         }
         if (limit < 1 || limit > MAX_LIMIT) {
             throw badRequest("O parâmetro 'limit' deve estar entre 1 e " + MAX_LIMIT + ".");
         }
 
-        WordRepository.LetterPage page = repository.findPublishedByLetter(letter, limit, decodeCursor(cursor, letter));
-        List<WordSummary> items = page.items().stream()
-                .map(w -> new WordSummary(w.getWordId(), w.getTerm(), w.getPublishedCount()))
+        Map<String, AttributeValue> startKey = decodeCursor(cursor, letter);
+        char first;
+        char last;
+        if (letter != null) {
+            first = last = letter.charAt(0);
+        } else {
+            // Sem letra: continua da letra em que a página anterior parou e segue até o z.
+            first = startKey == null ? 'a' : startKey.get("firstLetter").s().charAt(0);
+            last = 'z';
+        }
+
+        // Pede um item a mais só para saber se existe próxima página.
+        List<Word> found = repository.findPublished(first, last, limit + 1, startKey);
+        boolean hasMore = found.size() > limit;
+        List<Word> page = hasMore ? found.subList(0, limit) : found;
+
+        // O índice só traz o termo; os sentidos vêm dos itens completos, em uma leitura em lote.
+        // Uma palavra que deixou de estar publicada entre as duas leituras fica de fora.
+        Map<String, Word> full = repository.findByIds(page.stream().map(Word::getWordId).toList());
+        List<WordSummary> items = page.stream()
+                .map(w -> full.get(w.getWordId()))
+                .filter(w -> w != null && w.isPublished())
+                .map(w -> {
+                    List<SenseResponse> senses = approvedSenses(w);
+                    return new WordSummary(w.getWordId(), w.getTerm(), senses.size(), senses);
+                })
                 .toList();
-        return new WordListResponse(items, encodeCursor(page.lastKey()));
+        return new WordListResponse(items, hasMore ? encodeCursor(page.get(limit - 1)) : null);
     }
 
     public WordDetailResponse getDetail(String wordIdParam) {
@@ -67,12 +97,16 @@ public class WordService {
                 .filter(Word::isPublished)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Palavra não encontrada."));
 
-        List<SenseResponse> senses = word.getSenses().entrySet().stream()
+        return new WordDetailResponse(word.getWordId(), word.getTerm(), approvedSenses(word));
+    }
+
+    /** Só os sentidos aprovados, na ordem de exibição. Usado pelo detalhe e pela listagem. */
+    private List<SenseResponse> approvedSenses(Word word) {
+        return word.getSenses().entrySet().stream()
                 .filter(e -> Sense.STATUS_APPROVED.equals(e.getValue().getStatus()))
                 .sorted(Comparator.comparing(e -> e.getValue().getOrder() == null ? Integer.MAX_VALUE : e.getValue().getOrder()))
                 .map(e -> toResponse(e.getKey(), e.getValue()))
                 .toList();
-        return new WordDetailResponse(word.getWordId(), word.getTerm(), senses);
     }
 
     private SenseResponse toResponse(String senseId, Sense s) {
@@ -91,14 +125,14 @@ public class WordService {
         return imagesBaseUrl.isBlank() ? null : imagesBaseUrl + "/" + imageKey;
     }
 
-    // O cursor é a chave de continuação do DynamoDB em JSON + Base64, opaco para o cliente.
+    // O cursor é a chave (no índice por letra) da última palavra entregue, em JSON + Base64,
+    // opaco para o cliente.
 
-    private String encodeCursor(Map<String, AttributeValue> lastKey) {
-        if (lastKey == null || lastKey.isEmpty()) {
-            return null;
-        }
-        Map<String, String> plain = new HashMap<>();
-        lastKey.forEach((k, v) -> plain.put(k, v.s()));
+    private String encodeCursor(Word lastItem) {
+        Map<String, String> plain = Map.of(
+                "wordId", lastItem.getWordId(),
+                "firstLetter", lastItem.getFirstLetter(),
+                "normalizedTerm", lastItem.getNormalizedTerm());
         try {
             return Base64.getUrlEncoder().withoutPadding().encodeToString(objectMapper.writeValueAsBytes(plain));
         } catch (Exception e) {
@@ -113,8 +147,9 @@ public class WordService {
         try {
             String json = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
             Map<String, String> plain = objectMapper.readValue(json, new TypeReference<>() { });
-            if (!plain.keySet().equals(CURSOR_KEYS) || !letter.equals(plain.get("firstLetter"))
-                    || plain.containsValue(null)) {
+            if (!plain.keySet().equals(CURSOR_KEYS) || plain.containsValue(null)
+                    || !plain.get("firstLetter").matches("[a-z]")
+                    || (letter != null && !letter.equals(plain.get("firstLetter")))) {
                 throw new IllegalArgumentException("cursor de outra consulta");
             }
             Map<String, AttributeValue> key = new HashMap<>();
