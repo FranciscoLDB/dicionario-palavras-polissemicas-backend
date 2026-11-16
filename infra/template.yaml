@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Dicionario de Palavras Polissemicas (TCC UTFPR) - API
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+    Description: Ambiente (cada um vira uma stack separada)
+
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Description: !Sub API do dicionario (${Stage})
+      # Limite de requisicoes para conter abuso e custo
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 40
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub tcc-dicionario-api-${Stage}
+      CodeUri: ..
+      Handler: br.edu.utfpr.dicionario.StreamLambdaHandler::handleRequest
+      Runtime: java21
+      Architectures: [x86_64]
+      MemorySize: 1024
+      Timeout: 30
+      # SnapStart so funciona em versoes publicadas; o alias "live" aponta para a ultima
+      AutoPublishAlias: live
+      SnapStart:
+        ApplyOn: PublishedVersions
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          STAGE: !Ref Stage
+          # Compilacao JIT mais leve: inicializacao mais rapida
+          JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/tcc-dicionario-api-${Stage}
+      RetentionInDays: 7
+
+Outputs:
+  ApiUrl:
+    Description: URL base da API
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  HealthUrl:
+    Description: Endpoint de verificacao
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/health

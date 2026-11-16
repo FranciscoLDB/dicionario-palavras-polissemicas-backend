@@ -1,0 +1,21 @@
+# Java / Maven
+target/
+
+# AWS SAM
+.aws-sam/
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+*.pem
+
+# IDEs e sistema
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
