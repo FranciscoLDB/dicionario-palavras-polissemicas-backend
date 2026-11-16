@@ -39,5 +39,6 @@ public abstract class DynamoDbIntegrationTest {
         });
         registry.add("app.dynamodb.words-table", () -> "words-test");
         registry.add("app.dynamodb.users-table", () -> "users-test");
+        registry.add("app.dynamodb.tokens-table", () -> "tokens-test");
     }
 }

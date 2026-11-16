@@ -17,10 +17,15 @@ app:
   dynamodb:
     words-table: ${WORDS_TABLE:words-dev}
     users-table: ${USERS_TABLE:users-dev}
+    tokens-table: ${TOKENS_TABLE:tokens-dev}
     # Vazio = AWS. Para o DynamoDB Local: http://localhost:8000
     endpoint: ${DYNAMODB_ENDPOINT:}
   jwt:
     # Obrigatório, no mínimo 32 caracteres. Nunca versionar o valor real.
     secret: ${JWT_SECRET:}
+  auth:
+    # Cookie do refresh só trafega por HTTPS. Desligar apenas para testar com ferramentas
+    # que não tratam localhost como seguro.
+    cookie-secure: ${COOKIE_SECURE:true}
   # URL base das imagens no CloudFront (ainda não existe)
   images-base-url: ${IMAGES_BASE_URL:}

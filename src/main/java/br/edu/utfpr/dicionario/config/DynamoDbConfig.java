@@ -1,6 +1,7 @@
 package br.edu.utfpr.dicionario.config;
 
 import br.edu.utfpr.dicionario.model.EmailLock;
+import br.edu.utfpr.dicionario.model.Token;
 import br.edu.utfpr.dicionario.model.User;
 import br.edu.utfpr.dicionario.model.Word;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,6 +64,12 @@ public class DynamoDbConfig {
     public DynamoDbTable<EmailLock> emailLocksTable(DynamoDbEnhancedClient enhancedClient,
                                                     @Value("${app.dynamodb.users-table}") String tableName) {
         return enhancedClient.table(tableName, TableSchema.fromBean(EmailLock.class));
+    }
+
+    @Bean
+    public DynamoDbTable<Token> tokensTable(DynamoDbEnhancedClient enhancedClient,
+                                            @Value("${app.dynamodb.tokens-table}") String tableName) {
+        return enhancedClient.table(tableName, TableSchema.fromBean(Token.class));
     }
 
     @Bean

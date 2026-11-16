@@ -10,9 +10,12 @@ import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactPutItemEnhancedRequest;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ReturnValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -22,12 +25,14 @@ public class UserRepository {
             .expression("attribute_not_exists(userId)")
             .build();
 
+    private final DynamoDbClient client;
     private final DynamoDbEnhancedClient enhancedClient;
     private final DynamoDbTable<User> users;
     private final DynamoDbTable<EmailLock> emailLocks;
 
-    public UserRepository(DynamoDbEnhancedClient enhancedClient, DynamoDbTable<User> users,
-                          DynamoDbTable<EmailLock> emailLocks) {
+    public UserRepository(DynamoDbClient client, DynamoDbEnhancedClient enhancedClient,
+                          DynamoDbTable<User> users, DynamoDbTable<EmailLock> emailLocks) {
+        this.client = client;
         this.enhancedClient = enhancedClient;
         this.users = users;
         this.emailLocks = emailLocks;
@@ -67,6 +72,44 @@ public class UserRepository {
     /** Sobrescreve um usuário existente (o e-mail não pode mudar por aqui). */
     public void save(User user) {
         users.putItem(user);
+    }
+
+    /**
+     * Soma 1 às falhas de login, de forma atômica no DynamoDB: tentativas simultâneas
+     * não se sobrescrevem, então não dá para ganhar tentativas extras em paralelo.
+     *
+     * @return o total de falhas depois da soma
+     */
+    public int incrementFailedLogins(String userId) {
+        var response = client.updateItem(r -> r
+                .tableName(users.tableName())
+                .key(Map.of("userId", AttributeValue.fromS(userId)))
+                .updateExpression("ADD failedLogins :one")
+                .conditionExpression("attribute_exists(userId)")
+                .expressionAttributeValues(Map.of(":one", AttributeValue.fromN("1")))
+                .returnValues(ReturnValue.UPDATED_NEW));
+        return Integer.parseInt(response.attributes().get("failedLogins").n());
+    }
+
+    /** Bloqueia o login até o instante informado e zera a contagem de falhas. */
+    public void lockUntil(String userId, String lockedUntil) {
+        client.updateItem(r -> r
+                .tableName(users.tableName())
+                .key(Map.of("userId", AttributeValue.fromS(userId)))
+                .updateExpression("SET lockedUntil = :until, failedLogins = :zero")
+                .conditionExpression("attribute_exists(userId)")
+                .expressionAttributeValues(Map.of(
+                        ":until", AttributeValue.fromS(lockedUntil),
+                        ":zero", AttributeValue.fromN("0"))));
+    }
+
+    public void clearLoginFailures(String userId) {
+        client.updateItem(r -> r
+                .tableName(users.tableName())
+                .key(Map.of("userId", AttributeValue.fromS(userId)))
+                .updateExpression("SET failedLogins = :zero REMOVE lockedUntil")
+                .conditionExpression("attribute_exists(userId)")
+                .expressionAttributeValues(Map.of(":zero", AttributeValue.fromN("0"))));
     }
 
     /** Varre a tabela; aceitável porque só o seed usa e a tabela é pequena. */

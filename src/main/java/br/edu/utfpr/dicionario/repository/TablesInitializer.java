@@ -1,5 +1,6 @@
 package br.edu.utfpr.dicionario.repository;
 
+import br.edu.utfpr.dicionario.model.Token;
 import br.edu.utfpr.dicionario.model.User;
 import br.edu.utfpr.dicionario.model.Word;
 import org.springframework.stereotype.Component;
@@ -21,11 +22,14 @@ public class TablesInitializer {
 
     private final DynamoDbTable<Word> words;
     private final DynamoDbTable<User> users;
+    private final DynamoDbTable<Token> tokens;
     private final DynamoDbClient client;
 
-    public TablesInitializer(DynamoDbTable<Word> words, DynamoDbTable<User> users, DynamoDbClient client) {
+    public TablesInitializer(DynamoDbTable<Word> words, DynamoDbTable<User> users,
+                             DynamoDbTable<Token> tokens, DynamoDbClient client) {
         this.words = words;
         this.users = users;
+        this.tokens = tokens;
         this.client = client;
     }
 
@@ -39,6 +43,14 @@ public class TablesInitializer {
         }
         if (create(users::createTable, users.tableName())) {
             created.add(users.tableName());
+        }
+        // O TTL (expiresAt) é ligado só no template SAM; aqui a validade é conferida no código.
+        if (create(() -> tokens.createTable(request -> request.globalSecondaryIndices(
+                EnhancedGlobalSecondaryIndex.builder()
+                        .indexName(Token.USER_INDEX)
+                        .projection(p -> p.projectionType(ProjectionType.KEYS_ONLY))
+                        .build())), tokens.tableName())) {
+            created.add(tokens.tableName());
         }
         return created;
     }
