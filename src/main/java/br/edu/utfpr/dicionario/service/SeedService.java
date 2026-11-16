@@ -34,11 +34,14 @@ public class SeedService {
     private final WordRepository repository;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final WordSearchService searchService;
 
-    public SeedService(WordRepository repository, ObjectMapper objectMapper, Clock clock) {
+    public SeedService(WordRepository repository, ObjectMapper objectMapper, Clock clock,
+                       WordSearchService searchService) {
         this.repository = repository;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.searchService = searchService;
     }
 
     public Result load(InputStream json) throws IOException {
@@ -51,6 +54,9 @@ public class SeedService {
             } else {
                 skipped++;
             }
+        }
+        if (created > 0) {
+            searchService.invalidate();
         }
         return new Result(created, skipped);
     }

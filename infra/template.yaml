@@ -116,7 +116,7 @@ Outputs:
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   HealthUrl:
     Description: Endpoint de verificacao
-    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/health
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/health
   WordsTableName:
     Description: Tabela de palavras (usar no seed)
     Value: !Ref WordsTable

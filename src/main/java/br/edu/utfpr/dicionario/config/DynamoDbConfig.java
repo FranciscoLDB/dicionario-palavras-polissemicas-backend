@@ -1,5 +1,7 @@
 package br.edu.utfpr.dicionario.config;
 
+import br.edu.utfpr.dicionario.model.EmailLock;
+import br.edu.utfpr.dicionario.model.User;
 import br.edu.utfpr.dicionario.model.Word;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -48,6 +50,19 @@ public class DynamoDbConfig {
     public DynamoDbTable<Word> wordsTable(DynamoDbEnhancedClient enhancedClient,
                                           @Value("${app.dynamodb.words-table}") String tableName) {
         return enhancedClient.table(tableName, TableSchema.fromBean(Word.class));
+    }
+
+    @Bean
+    public DynamoDbTable<User> usersTable(DynamoDbEnhancedClient enhancedClient,
+                                          @Value("${app.dynamodb.users-table}") String tableName) {
+        return enhancedClient.table(tableName, TableSchema.fromBean(User.class));
+    }
+
+    /** Mesma tabela de usuários, vista como itens de reserva de e-mail. */
+    @Bean
+    public DynamoDbTable<EmailLock> emailLocksTable(DynamoDbEnhancedClient enhancedClient,
+                                                    @Value("${app.dynamodb.users-table}") String tableName) {
+        return enhancedClient.table(tableName, TableSchema.fromBean(EmailLock.class));
     }
 
     @Bean

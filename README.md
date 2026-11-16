@@ -5,12 +5,19 @@ Java 21 + Spring Boot 3, rodando em AWS Lambda (SnapStart) atrás de um API Gate
 
 ## Rotas
 
-| Rota | Descrição |
-|---|---|
-| `GET /health` | Verificação de funcionamento |
-| `GET /words?letter=b` | Palavras publicadas de uma letra (`limit`, `cursor`) |
-| `GET /words/{wordId}` | Palavra com os sentidos aprovados |
-| `GET /words/search?q=bamco` | Busca aproximada, até 10 resultados |
+Todas as rotas ficam sob `/api`.
+
+| Rota | Acesso | Descrição |
+|---|---|---|
+| `GET /api/health` | público | Verificação de funcionamento |
+| `GET /api/words?letter=b` | público | Palavras publicadas de uma letra (`limit`, `cursor`) |
+| `GET /api/words/{wordId}` | público | Palavra com os sentidos aprovados |
+| `GET /api/words/search?q=bamco` | público | Busca aproximada, até 10 resultados |
+| `POST /api/auth/login` | público | Login com e-mail e senha; devolve o access token (JWT, 15 min) |
+| `GET /api/auth/me` | autenticado | Dados do usuário do token |
+
+Rotas autenticadas esperam o cabeçalho `Authorization: Bearer <accessToken>`.
+Qualquer rota que não esteja listada como pública em `SecurityConfig` exige login.
 
 ## Pré-requisitos
 
@@ -25,29 +32,45 @@ Java 21 + Spring Boot 3, rodando em AWS Lambda (SnapStart) atrás de um API Gate
 mvn test
 ```
 
-Os testes de integração sobem um DynamoDB Local em contêiner. **Sem o Docker rodando eles são pulados**, não falham; confira no resumo do Maven se `WordApiIntegrationTest` executou.
+Os testes de integração sobem um DynamoDB Local em contêiner. **Sem o Docker rodando eles são pulados**, não falham; confira no resumo do Maven se `WordApiIntegrationTest` e `AuthApiIntegrationTest` executaram.
 
 ## Rodar local
 
-Com o DynamoDB Local:
+### 1. Configuração
+
+Copie `.env.example` para `.env` e preencha. O `.env` não vai para o Git.
+
+| Variável | Uso |
+|---|---|
+| `DYNAMODB_ENDPOINT` | `http://localhost:8000` para o DynamoDB Local; vazio usa a AWS |
+| `JWT_SECRET` | Segredo que assina os tokens; mínimo de 32 caracteres. A aplicação não inicia sem ele |
+| `MASTER_NAME`, `MASTER_EMAIL`, `MASTER_PASSWORD` | Só para o seed criar o usuário MASTER |
+
+Os comandos abaixo carregam o `.env` no Git Bash com `set -a; . ./.env; set +a`. No PowerShell, defina cada variável com `$env:NOME = "valor"`.
+
+### 2. DynamoDB Local
 
 ```bash
-docker run -d -p 8000:8000 amazon/dynamodb-local
+docker run -d --rm --name tcc-dynamodb-local -p 8000:8000 amazon/dynamodb-local
 ```
 
-Criar a tabela e carregar as palavras iniciais (pode rodar mais de uma vez):
+Os dados ficam em memória: somem quando o contêiner para.
+
+### 3. Seed
+
+Cria as tabelas, carrega as palavras iniciais e cria o MASTER. Pode rodar mais de uma vez sem duplicar nada.
 
 ```bash
-DYNAMODB_ENDPOINT=http://localhost:8000 mvn spring-boot:run -Dspring-boot.run.profiles=seed -Dspring-boot.run.arguments=--seed.create-table=true
+set -a; . ./.env; set +a; mvn spring-boot:run -Dspring-boot.run.profiles=seed -Dspring-boot.run.arguments=--seed.create-tables=true
 ```
 
-Subir a API em `http://localhost:8080`:
+### 4. API
+
+Sobe em `http://localhost:8080`:
 
 ```bash
-DYNAMODB_ENDPOINT=http://localhost:8000 mvn spring-boot:run
+set -a; . ./.env; set +a; mvn spring-boot:run
 ```
-
-No PowerShell, defina a variável antes do comando: `$env:DYNAMODB_ENDPOINT = "http://localhost:8000"`.
 
 ## Deploy (AWS SAM)
 
@@ -61,13 +84,7 @@ sam deploy --config-env prod    # ambiente prod, pede confirmação
 
 O `sam build` executa os testes. A região e o perfil da CLI estão em `infra/samconfig.toml`.
 
-### Seed na AWS
-
-A tabela é criada pelo SAM; o seed só grava as palavras. Roda da sua máquina, com as suas credenciais (o Lambda não tem permissão de escrita):
-
-```bash
-AWS_PROFILE=tcc WORDS_TABLE=words-dev mvn spring-boot:run -Dspring-boot.run.profiles=seed
-```
+> O template ainda não inclui a autenticação (tabela `users`, permissões de escrita, segredo do JWT). Até isso entrar, um deploy sobe uma função que não inicia.
 
 ## Estrutura
 
@@ -75,13 +92,14 @@ AWS_PROFILE=tcc WORDS_TABLE=words-dev mvn spring-boot:run -Dspring-boot.run.prof
 src/main/java/br/edu/utfpr/dicionario/
   StreamLambdaHandler.java   entrada no Lambda
   Application.java           entrada na execução local
-  config/                    configuração (clientes do DynamoDB)
+  config/                    configuração (DynamoDB, segurança, prefixo /api)
   controller/                rotas HTTP; só recebe a requisição e chama o serviço
-  service/                   regras de negócio (listagem, detalhe, busca, seed)
+  service/                   regras de negócio (palavras, busca, login, JWT, seed)
   repository/                acesso ao DynamoDB
-  model/                     itens gravados no banco (Word, Sense)
-  dto/                       formatos de resposta da API
-  util/                      funções sem estado (normalização de termos)
+  model/                     itens gravados no banco (Word, Sense, User)
+  dto/                       formatos de requisição e resposta da API
+  security/                  filtro do JWT e respostas 401/403
+  util/                      funções sem estado (normalização, política de senha)
   runner/                    execução pela linha de comando (seed)
 seed/words.json              palavras iniciais (conteúdo provisório)
 infra/template.yaml          infraestrutura (Lambda, HTTP API, tabela words)

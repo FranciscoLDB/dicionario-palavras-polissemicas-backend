@@ -43,6 +43,11 @@ public class WordSearchService {
         return new SearchResponse(query, SearchRanker.rank(query, currentEntries()));
     }
 
+    /** Descarta o índice em memória; a próxima busca recarrega. Chamar ao criar ou publicar palavras. */
+    public void invalidate() {
+        index = null;
+    }
+
     private List<SearchRanker.Entry> currentEntries() {
         Index current = index;
         if (current == null || isExpired(current)) {

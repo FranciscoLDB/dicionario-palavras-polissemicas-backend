@@ -16,7 +16,11 @@ app:
     region: ${AWS_REGION:us-east-2}
   dynamodb:
     words-table: ${WORDS_TABLE:words-dev}
+    users-table: ${USERS_TABLE:users-dev}
     # Vazio = AWS. Para o DynamoDB Local: http://localhost:8000
     endpoint: ${DYNAMODB_ENDPOINT:}
+  jwt:
+    # Obrigatório, no mínimo 32 caracteres. Nunca versionar o valor real.
+    secret: ${JWT_SECRET:}
   # URL base das imagens no CloudFront (ainda não existe)
   images-base-url: ${IMAGES_BASE_URL:}

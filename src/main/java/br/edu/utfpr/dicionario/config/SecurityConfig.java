@@ -1,0 +1,74 @@
+package br.edu.utfpr.dicionario.config;
+
+import br.edu.utfpr.dicionario.security.JwtAuthenticationFilter;
+import br.edu.utfpr.dicionario.security.SecurityProblemHandler;
+import br.edu.utfpr.dicionario.service.JwtService;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import static br.edu.utfpr.dicionario.config.WebConfig.API_PREFIX;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    static final int BCRYPT_COST = 10;
+
+    /**
+     * Regra geral: tudo exige login, exceto o que está listado aqui.
+     * Rota nova nasce protegida; para ser pública precisa ser adicionada de propósito.
+     * Só existe quando há servidor web: o seed pela linha de comando roda sem ele.
+     */
+    @Bean
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
+                                                   SecurityProblemHandler problemHandler) throws Exception {
+        return http
+                // Sem sessão no servidor e sem formulário: a identidade vem só do JWT.
+                // O CSRF do Spring fica desligado porque o único cookie (refresh) é SameSite=Strict.
+                .csrf(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/error").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                API_PREFIX + "/health",
+                                API_PREFIX + "/words",
+                                API_PREFIX + "/words/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, API_PREFIX + "/auth/login").permitAll()
+                        .anyRequest().authenticated())
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(BCRYPT_COST);
+    }
+
+    /** MASTER pode tudo que ADMIN pode, e ADMIN tudo que USER pode. */
+    @Bean
+    public RoleHierarchy roleHierarchy() {
+        return RoleHierarchyImpl.withDefaultRolePrefix()
+                .role("MASTER").implies("ADMIN")
+                .role("ADMIN").implies("USER")
+                .build();
+    }
+}

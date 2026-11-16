@@ -18,7 +18,7 @@ class StreamLambdaHandlerTest {
 
     @Test
     void healthPeloHandlerDoLambda() throws Exception {
-        InputStream evento = new AwsProxyRequestBuilder("/health", "GET").toHttpApiV2RequestStream();
+        InputStream evento = new AwsProxyRequestBuilder("/api/health", "GET").toHttpApiV2RequestStream();
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
 
         new StreamLambdaHandler().handleRequest(evento, saida, new MockLambdaContext());
