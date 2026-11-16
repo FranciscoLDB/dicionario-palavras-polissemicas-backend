@@ -3,6 +3,20 @@ spring:
     name: dicionario-api
   main:
     banner-mode: "off"
+  mvc:
+    # Erros no formato Problem Details (RFC 9457)
+    problemdetails:
+      enabled: true
 
 server:
   port: 8080
+
+app:
+  aws:
+    region: ${AWS_REGION:us-east-2}
+  dynamodb:
+    words-table: ${WORDS_TABLE:words-dev}
+    # Vazio = AWS. Para o DynamoDB Local: http://localhost:8000
+    endpoint: ${DYNAMODB_ENDPOINT:}
+  # URL base das imagens no CloudFront (ainda não existe)
+  images-base-url: ${IMAGES_BASE_URL:}

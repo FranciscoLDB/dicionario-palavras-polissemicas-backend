@@ -1,4 +1,4 @@
-package br.edu.utfpr.dicionario.health;
+package br.edu.utfpr.dicionario.controller;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

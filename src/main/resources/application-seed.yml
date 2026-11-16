@@ -1,0 +1,7 @@
+# Perfil do seed: roda como programa de linha de comando, sem subir o servidor web.
+spring:
+  main:
+    web-application-type: none
+  autoconfigure:
+    # O adaptador do Lambda sempre tenta criar um servidor web e falha fora de um contexto web.
+    exclude: org.springframework.cloud.function.serverless.web.ServerlessAutoConfiguration

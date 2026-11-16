@@ -8,6 +8,13 @@ Parameters:
     Default: dev
     AllowedValues: [dev, prod]
     Description: Ambiente (cada um vira uma stack separada)
+  FrontendOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: Origem do front-end liberada no CORS
+
+Conditions:
+  IsProd: !Equals [!Ref Stage, prod]
 
 Resources:
   HttpApi:
@@ -18,6 +25,12 @@ Resources:
       DefaultRouteSettings:
         ThrottlingRateLimit: 20
         ThrottlingBurstLimit: 40
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref FrontendOrigin
+        AllowMethods: [GET]
+        AllowHeaders: [Content-Type]
+        MaxAge: 600
 
   ApiFunction:
     Type: AWS::Serverless::Function
@@ -38,14 +51,21 @@ Resources:
       Environment:
         Variables:
           STAGE: !Ref Stage
+          WORDS_TABLE: !Ref WordsTable
           # Compilacao JIT mais leve: inicializacao mais rapida
           JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
+      Policies:
+        # Somente leitura (GetItem, Query, Scan) na tabela e nos indices.
+        # Escrita entra com a spec de contribuicoes.
+        - DynamoDBReadPolicy:
+            TableName: !Ref WordsTable
       Events:
-        Health:
+        # Todas as rotas vao para o Spring, que decide o que existe
+        Api:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
-            Path: /health
+            Path: /{proxy+}
             Method: GET
 
   ApiLogGroup:
@@ -54,6 +74,42 @@ Resources:
       LogGroupName: !Sub /aws/lambda/tcc-dicionario-api-${Stage}
       RetentionInDays: 7
 
+  # Palavras + sentidos. Ver docs/DATA_MODEL.md.
+  # O WordsTableInitializer (codigo Java) espelha esta definicao para o DynamoDB Local.
+  WordsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub words-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: wordId, AttributeType: S }
+        - { AttributeName: firstLetter, AttributeType: S }
+        - { AttributeName: normalizedTerm, AttributeType: S }
+        - { AttributeName: moderationQueue, AttributeType: S }
+        - { AttributeName: lastSubmittedAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: wordId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        # Listagem A-Z e carga do indice de busca
+        - IndexName: letter-index
+          KeySchema:
+            - { AttributeName: firstLetter, KeyType: HASH }
+            - { AttributeName: normalizedTerm, KeyType: RANGE }
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [term, publishedCount]
+        # Fila de moderacao (indice esparso; usado na spec de contribuicoes)
+        - IndexName: moderation-index
+          KeySchema:
+            - { AttributeName: moderationQueue, KeyType: HASH }
+            - { AttributeName: lastSubmittedAt, KeyType: RANGE }
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [term, pendingCount]
+      DeletionProtectionEnabled: !If [IsProd, true, false]
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [IsProd, true, false]
+
 Outputs:
   ApiUrl:
     Description: URL base da API
@@ -61,3 +117,6 @@ Outputs:
   HealthUrl:
     Description: Endpoint de verificacao
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/health
+  WordsTableName:
+    Description: Tabela de palavras (usar no seed)
+    Value: !Ref WordsTable

@@ -1,0 +1,143 @@
+[
+  {
+    "term": "Pena",
+    "senses": [
+      {
+        "senseId": "s1",
+        "title": "Parte do corpo das aves",
+        "explanation": "Cada uma das partes leves que cobrem o corpo dos pássaros.",
+        "example": "O pássaro perdeu uma pena azul.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Pena+de+ave",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      },
+      {
+        "senseId": "s2",
+        "title": "Sentimento de dó",
+        "explanation": "Tristeza que a pessoa sente quando vê outra pessoa ou um animal sofrendo.",
+        "example": "Eu senti pena do cachorro na chuva.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Pena+(sentimento)",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      },
+      {
+        "senseId": "s3",
+        "title": "Punição da Justiça",
+        "explanation": "Castigo que o juiz dá para a pessoa que cometeu um crime.",
+        "example": "O juiz deu uma pena de dois anos de prisão.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Pena+(punicao)",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      }
+    ]
+  },
+  {
+    "term": "Banco",
+    "senses": [
+      {
+        "senseId": "s1",
+        "title": "Instituição financeira",
+        "explanation": "Lugar onde as pessoas guardam dinheiro, pagam contas e pedem empréstimo.",
+        "example": "Eu fui ao banco pagar a conta de luz.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Banco+(dinheiro)",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      },
+      {
+        "senseId": "s2",
+        "title": "Assento",
+        "explanation": "Móvel para sentar, comum em praças e jardins. Várias pessoas podem sentar juntas.",
+        "example": "Nós sentamos no banco da praça.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Banco+(assento)",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      },
+      {
+        "senseId": "s3",
+        "title": "Banco de dados",
+        "explanation": "Lugar no computador onde muitas informações ficam guardadas de forma organizada.",
+        "example": "A escola guarda os nomes dos alunos em um banco de dados.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": null,
+        "imageKey": null,
+        "source": "COLABORADOR",
+        "status": "PENDING"
+      }
+    ]
+  },
+  {
+    "term": "Folha",
+    "senses": [
+      {
+        "senseId": "s1",
+        "title": "Parte da planta",
+        "explanation": "Parte verde que nasce nos galhos das árvores e das plantas.",
+        "example": "A folha da árvore caiu no chão.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Folha+de+planta",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      },
+      {
+        "senseId": "s2",
+        "title": "Pedaço de papel",
+        "explanation": "Papel fino usado para escrever, desenhar ou imprimir.",
+        "example": "Eu escrevi meu nome em uma folha de papel.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Folha+de+papel",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      }
+    ]
+  },
+  {
+    "term": "Rede",
+    "senses": [
+      {
+        "senseId": "s1",
+        "title": "Rede de descanso",
+        "explanation": "Tecido comprido preso em dois pontos. A pessoa deita nele para descansar ou dormir.",
+        "example": "Meu avô dorme na rede depois do almoço.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Rede+de+descanso",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      },
+      {
+        "senseId": "s2",
+        "title": "Rede de pesca",
+        "explanation": "Objeto feito de fios cruzados que o pescador joga na água para pegar peixes.",
+        "example": "O pescador jogou a rede no mar.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Rede+de+pesca",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      },
+      {
+        "senseId": "s3",
+        "title": "Internet",
+        "explanation": "Ligação entre computadores e celulares que permite trocar mensagens, fotos e vídeos.",
+        "example": "A rede caiu e eu fiquei sem internet.",
+        "grammaticalClass": "substantivo",
+        "youtubeVideoId": "jNQXAC9IVRw",
+        "imageKey": "https://placehold.co/600x400/png?text=Rede+(internet)",
+        "source": "EQUIPE",
+        "status": "APPROVED"
+      }
+    ]
+  }
+]
