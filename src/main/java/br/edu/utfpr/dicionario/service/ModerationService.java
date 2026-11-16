@@ -25,6 +25,7 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -181,16 +182,11 @@ public class ModerationService {
                     finalText(extraFields, sense, "example"), finalText(extraFields, sense, "grammaticalClass"));
         }
 
-        int published = 0;
-        int pending = 0;
-        for (Map.Entry<String, AttributeValue> entry : senses.entrySet()) {
-            String status = entry.getKey().equals(senseId) ? newStatus : text(entry.getValue().m(), "status");
-            if (Sense.STATUS_APPROVED.equals(status)) {
-                published++;
-            } else if (OPEN.contains(status)) {
-                pending++;
-            }
-        }
+        Counters counters = Counters.of(senses.entrySet().stream()
+                .map(e -> e.getKey().equals(senseId) ? newStatus : text(e.getValue().m(), "status"))
+                .toList());
+        int published = counters.published();
+        int pending = counters.pending();
 
         String now = clock.instant().toString();
         Map<String, AttributeValue> fields = new LinkedHashMap<>(extraFields);
@@ -231,9 +227,28 @@ public class ModerationService {
         }
     }
 
+    /**
+     * Contadores da palavra, calculados a partir dos status dos sentidos. Única regra de
+     * contagem, usada pela moderação e pelo cadastro direto (WordAdminService).
+     */
+    record Counters(int published, int pending) {
+        static Counters of(Collection<String> statuses) {
+            int published = 0;
+            int pending = 0;
+            for (String status : statuses) {
+                if (Sense.STATUS_APPROVED.equals(status)) {
+                    published++;
+                } else if (OPEN.contains(status)) {
+                    pending++;
+                }
+            }
+            return new Counters(published, pending);
+        }
+    }
+
     // ---------- Conversão ----------
 
-    private AdminWordResponse toResponse(Map<String, AttributeValue> word) {
+    AdminWordResponse toResponse(Map<String, AttributeValue> word) {
         Map<String, String> names = new HashMap<>();
         List<AdminSenseResponse> senses = word.get("senses").m().entrySet().stream()
                 .map(e -> toSense(e.getKey(), e.getValue().m(), names))
@@ -267,14 +282,14 @@ public class ModerationService {
      * Relê o autor no banco (decisão 9 de specs/autenticacao.md): admin bloqueado, rebaixado
      * ou removido perde o acesso na hora, sem esperar o access token vencer.
      */
-    private User requireActor(String actorId) {
+    User requireActor(String actorId) {
         return users.findById(actorId)
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE && u.getRole() != null && u.getRole() != Role.USER)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Você não tem permissão para esta ação."));
     }
 
-    private Map<String, AttributeValue> requireWord(String wordIdParam) {
+    Map<String, AttributeValue> requireWord(String wordIdParam) {
         String wordId = wordIdParam.strip().toLowerCase(Locale.ROOT);
         return contributions.findWord(wordId)
                 .filter(w -> w.containsKey("senses"))

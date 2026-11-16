@@ -266,6 +266,59 @@ public class ContributionRepository {
         }
     }
 
+    // ---------- Cadastro direto ----------
+
+    /** Cria a palavra; false se o {@code wordId} já existe. */
+    public boolean createWord(Map<String, AttributeValue> item) {
+        try {
+            client.putItem(r -> r.tableName(wordsTable).item(item)
+                    .conditionExpression("attribute_not_exists(wordId)"));
+            return true;
+        } catch (ConditionalCheckFailedException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Grava o item inteiro da palavra, montado a partir de uma leitura completa, só se ela
+     * ainda estiver na versão lida. Como o item foi lido com todos os atributos, nada se perde.
+     *
+     * @return false se a palavra mudou (ou sumiu) desde a leitura
+     */
+    public boolean replaceWord(Map<String, AttributeValue> item, long expectedVersion) {
+        try {
+            client.putItem(r -> r.tableName(wordsTable).item(item)
+                    .conditionExpression(versionCondition(expectedVersion))
+                    .expressionAttributeValues(versionValues(expectedVersion)));
+            return true;
+        } catch (ConditionalCheckFailedException e) {
+            return false;
+        }
+    }
+
+    /** Remove a palavra, só se ainda estiver na versão lida. */
+    public boolean deleteWord(String wordId, long expectedVersion) {
+        try {
+            client.deleteItem(r -> r.tableName(wordsTable).key(wordKey(wordId))
+                    .conditionExpression(versionCondition(expectedVersion))
+                    .expressionAttributeValues(versionValues(expectedVersion)));
+            return true;
+        } catch (ConditionalCheckFailedException e) {
+            return false;
+        }
+    }
+
+    /** Itens antigos sem {@code version} contam como versão 0. */
+    private static String versionCondition(long expectedVersion) {
+        return expectedVersion == 0
+                ? "attribute_exists(wordId) AND (attribute_not_exists(version) OR version = :version)"
+                : "version = :version";
+    }
+
+    private static Map<String, AttributeValue> versionValues(long expectedVersion) {
+        return Map.of(":version", AttributeValue.fromN(Long.toString(expectedVersion)));
+    }
+
     private Map<String, AttributeValue> wordKey(String wordId) {
         return Map.of("wordId", AttributeValue.fromS(wordId));
     }

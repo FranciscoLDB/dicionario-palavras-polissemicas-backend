@@ -127,6 +127,19 @@ public class ContributionService {
 
     private void validate(String term, String title, String explanation, String example,
                           String grammaticalClass, ContributionMode mode) {
+        validateTerm(term);
+        validateSenseTexts(title, explanation, example, grammaticalClass);
+        if (mode == null) {
+            throw badRequest("Informe o modo: RECORDING_REQUEST ou VIDEO_UPLOAD.");
+        }
+        if (mode == ContributionMode.VIDEO_UPLOAD) {
+            // Fase 4 de specs/contribuicoes.md.
+            throw badRequest("O envio de vídeo ainda não está disponível. Use o modo RECORDING_REQUEST.");
+        }
+    }
+
+    /** Regras da palavra; as mesmas na sugestão e no cadastro direto. Recebe o termo já limpo. */
+    static void validateTerm(String term) {
         if (term == null || term.length() > TERM_MAX) {
             throw badRequest("Informe a palavra, com até " + TERM_MAX + " caracteres.");
         }
@@ -137,14 +150,6 @@ public class ContributionService {
         }
         if (normalized.split(" ").length > TERM_MAX_WORDS) {
             throw badRequest("A expressão deve ter no máximo " + TERM_MAX_WORDS + " palavras.");
-        }
-        validateSenseTexts(title, explanation, example, grammaticalClass);
-        if (mode == null) {
-            throw badRequest("Informe o modo: RECORDING_REQUEST ou VIDEO_UPLOAD.");
-        }
-        if (mode == ContributionMode.VIDEO_UPLOAD) {
-            // Fase 4 de specs/contribuicoes.md.
-            throw badRequest("O envio de vídeo ainda não está disponível. Use o modo RECORDING_REQUEST.");
         }
     }
 
