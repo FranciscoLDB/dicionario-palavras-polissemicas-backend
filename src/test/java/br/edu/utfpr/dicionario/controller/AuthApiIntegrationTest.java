@@ -54,7 +54,9 @@ class AuthApiIntegrationTest extends DynamoDbIntegrationTest {
     @BeforeAll
     void criarUsuarios() {
         tablesInitializer.createIfMissing();
-        assertEquals(Outcome.CREATED, masterSeedService.createIfMissing("Master", MASTER_EMAIL, MASTER_PASSWORD));
+        // Outra classe de teste pode ter criado o MASTER antes (o banco de teste é compartilhado)
+        assertNotEquals(Outcome.EMAIL_IN_USE,
+                masterSeedService.createIfMissing("Master", MASTER_EMAIL, MASTER_PASSWORD));
 
         User blocked = new User();
         blocked.setUserId("u-bloqueado");

@@ -56,6 +56,9 @@ public class SecurityConfig {
                                 API_PREFIX + "/auth/verify-email",
                                 API_PREFIX + "/auth/refresh",
                                 API_PREFIX + "/auth/logout").permitAll()
+                        // Portal de administração: ADMIN ou MASTER (o MASTER herda pela hierarquia).
+                        // O que cada um pode fazer lá dentro é decidido no AdminService.
+                        .requestMatchers(API_PREFIX + "/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(problemHandler)

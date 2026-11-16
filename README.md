@@ -20,9 +20,15 @@ Todas as rotas ficam sob `/api`.
 | `POST /api/auth/refresh` | cookie | Troca o cookie de refresh por um novo par de tokens (uso único) |
 | `POST /api/auth/logout` | cookie | Invalida o refresh token e apaga o cookie |
 | `GET /api/auth/me` | autenticado | Dados do usuário do token |
+| `GET /api/admin/users?role=USER` | ADMIN | Lista usuários de um perfil (listar `ADMIN` ou `MASTER` é só para o MASTER) |
+| `PATCH /api/admin/users/{id}` | ADMIN | Bloqueia ou desbloqueia (`status`); mudar `role` é só para o MASTER |
+| `POST /api/admin/admins` | MASTER | Cria um administrador |
+| `DELETE /api/admin/admins/{id}` | MASTER | Remove um administrador |
 
 Rotas autenticadas esperam o cabeçalho `Authorization: Bearer <accessToken>`.
 Qualquer rota que não esteja listada como pública em `SecurityConfig` exige login.
+
+Perfis: `MASTER` > `ADMIN` > `USER`. Um ADMIN só age sobre contas `USER`; o MASTER também sobre `ADMIN`. O MASTER é único, criado pelo seed, e não pode ser alterado, bloqueado nem removido pela API. Bloquear alguém ou mudar seu perfil derruba as sessões dessa pessoa.
 
 O refresh token vai só no cookie `refreshToken` (`HttpOnly; Secure; SameSite=Strict; Path=/api/auth`), nunca no corpo. Reapresentar um refresh token já usado revoga todas as sessões do usuário. Cinco senhas erradas seguidas bloqueiam o login por 15 minutos (resposta 423).
 
@@ -107,7 +113,7 @@ src/main/java/br/edu/utfpr/dicionario/
   Application.java           entrada na execução local
   config/                    configuração (DynamoDB, segurança, prefixo /api)
   controller/                rotas HTTP; só recebe a requisição e chama o serviço
-  service/                   regras de negócio (palavras, busca, login, sessão, cadastro, seed)
+  service/                   regras de negócio (palavras, busca, login, sessão, cadastro, administração, seed)
   repository/                acesso ao DynamoDB
   model/                     itens gravados no banco (Word, Sense, User, Token)
   dto/                       formatos de requisição e resposta da API

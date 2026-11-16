@@ -3,18 +3,21 @@ package br.edu.utfpr.dicionario.repository;
 import br.edu.utfpr.dicionario.model.EmailLock;
 import br.edu.utfpr.dicionario.model.Role;
 import br.edu.utfpr.dicionario.model.User;
+import br.edu.utfpr.dicionario.model.UserStatus;
 import org.springframework.stereotype.Repository;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.TransactDeleteItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactPutItemEnhancedRequest;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ReturnValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -133,8 +136,36 @@ public class UserRepository {
                         ":count", AttributeValue.fromN(Integer.toString(sentCount)))));
     }
 
-    /** Varre a tabela; aceitável porque só o seed usa e a tabela é pequena. */
+    public void updateRoleAndStatus(String userId, Role role, UserStatus status) {
+        client.updateItem(r -> r
+                .tableName(users.tableName())
+                .key(Map.of("userId", AttributeValue.fromS(userId)))
+                .updateExpression("SET #role = :role, #status = :status")
+                .conditionExpression("attribute_exists(userId)")
+                .expressionAttributeNames(Map.of("#role", "role", "#status", "status"))
+                .expressionAttributeValues(Map.of(
+                        ":role", AttributeValue.fromS(role.name()),
+                        ":status", AttributeValue.fromS(status.name()))));
+    }
+
+    /** Remove o usuário e libera o e-mail dele, na mesma transação. */
+    public void delete(User user) {
+        enhancedClient.transactWriteItems(tx -> tx
+                .addDeleteItem(users, TransactDeleteItemEnhancedRequest.builder()
+                        .key(key(user.getUserId())).build())
+                .addDeleteItem(emailLocks, TransactDeleteItemEnhancedRequest.builder()
+                        .key(key(EmailLock.keyFor(user.getEmail()))).build()));
+    }
+
     public boolean existsWithRole(Role role) {
+        return !findByRole(role).isEmpty();
+    }
+
+    /**
+     * Varre a tabela inteira. Aceitável para o portal de administração enquanto a base é
+     * pequena; se crescer, trocar por um índice por perfil.
+     */
+    public List<User> findByRole(Role role) {
         ScanEnhancedRequest request = ScanEnhancedRequest.builder()
                 .filterExpression(Expression.builder()
                         .expression("#role = :role")
@@ -142,7 +173,7 @@ public class UserRepository {
                         .putExpressionValue(":role", AttributeValue.fromS(role.name()))
                         .build())
                 .build();
-        return users.scan(request).items().stream().findAny().isPresent();
+        return users.scan(request).items().stream().toList();
     }
 
     private static Key key(String partitionValue) {
