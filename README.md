@@ -16,6 +16,13 @@ Todas as rotas ficam sob `/api`.
 | `GET /api/words/search?q=bamco` | público | Busca aproximada, até 10 resultados |
 | `POST /api/contributions` | login + e-mail verificado | Sugere palavra ou sentido (fica `PENDING`); por enquanto só `mode: RECORDING_REQUEST` |
 | `GET /api/contributions/mine` | login | Sugestões enviadas pela pessoa, com o status atual |
+| `GET /api/admin/moderation` | ADMIN | Fila: palavras com sentido aguardando decisão (`limit`, `cursor`) |
+| `GET /api/admin/words/{wordId}` | ADMIN | Palavra com todos os sentidos, dados da contribuição e `version` |
+| `POST /api/admin/words/{wordId}/senses/{senseId}/start-recording` | ADMIN | Marca para gravação (`version`) |
+| `POST /api/admin/words/{wordId}/senses/{senseId}/approve` | ADMIN | Aprova e publica (`version`, `youtubeVideo` obrigatório, textos opcionais) |
+| `POST /api/admin/words/{wordId}/senses/{senseId}/reject` | ADMIN | Rejeita (`version`, `reviewNote` obrigatório) |
+
+A documentação completa para o front está em `docs/openapi.yaml` (abre em <https://editor.swagger.io>).
 | `POST /api/auth/register` | público | Cria uma conta `USER` não verificada e envia o link de verificação (24 h) |
 | `POST /api/auth/verify-email` | público | Confirma o e-mail com o token do link (uso único) |
 | `POST /api/auth/resend-verification` | autenticado | Reenvia o link; no máximo 3 por hora |

@@ -138,6 +138,18 @@ public class ContributionService {
         if (normalized.split(" ").length > TERM_MAX_WORDS) {
             throw badRequest("A expressão deve ter no máximo " + TERM_MAX_WORDS + " palavras.");
         }
+        validateSenseTexts(title, explanation, example, grammaticalClass);
+        if (mode == null) {
+            throw badRequest("Informe o modo: RECORDING_REQUEST ou VIDEO_UPLOAD.");
+        }
+        if (mode == ContributionMode.VIDEO_UPLOAD) {
+            // Fase 4 de specs/contribuicoes.md.
+            throw badRequest("O envio de vídeo ainda não está disponível. Use o modo RECORDING_REQUEST.");
+        }
+    }
+
+    /** Limites dos textos de um sentido; os mesmos na sugestão e na correção feita pela moderação. */
+    static void validateSenseTexts(String title, String explanation, String example, String grammaticalClass) {
         requireLength("título do sentido", title, TITLE_MIN, TITLE_MAX);
         requireLength("explicação", explanation, EXPLANATION_MIN, EXPLANATION_MAX);
         if (example != null && example.length() > EXAMPLE_MAX) {
@@ -145,13 +157,6 @@ public class ContributionService {
         }
         if (grammaticalClass != null && grammaticalClass.length() > GRAMMATICAL_CLASS_MAX) {
             throw badRequest("A classe gramatical deve ter até " + GRAMMATICAL_CLASS_MAX + " caracteres.");
-        }
-        if (mode == null) {
-            throw badRequest("Informe o modo: RECORDING_REQUEST ou VIDEO_UPLOAD.");
-        }
-        if (mode == ContributionMode.VIDEO_UPLOAD) {
-            // Fase 4 de specs/contribuicoes.md.
-            throw badRequest("O envio de vídeo ainda não está disponível. Use o modo RECORDING_REQUEST.");
         }
     }
 
@@ -283,7 +288,7 @@ public class ContributionService {
     }
 
     /** Apara e reduz espaços repetidos; vazio vira nulo. */
-    private static String clean(String value) {
+    static String clean(String value) {
         if (value == null) {
             return null;
         }

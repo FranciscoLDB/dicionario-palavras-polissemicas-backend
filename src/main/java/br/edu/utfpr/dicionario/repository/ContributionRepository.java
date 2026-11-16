@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.KeysAndAttributes;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -31,6 +32,7 @@ import java.util.Optional;
 public class ContributionRepository {
 
     public static final String QUEUE_PENDING = "PENDING";
+    private static final String MODERATION_INDEX = "moderation-index";
 
     /** Resultado de uma tentativa de gravação. */
     public enum Outcome {
@@ -161,6 +163,106 @@ public class ContributionRepository {
                 return whenWordConditionFails;
             }
             throw e;
+        }
+    }
+
+    // ---------- Moderação ----------
+
+    /**
+     * Até {@code max} palavras com sentido aguardando decisão, da contribuição mais antiga
+     * para a mais nova. Consulta o índice esparso de moderação; os itens trazem só as chaves,
+     * {@code term} e {@code pendingCount}. {@code startKey} é a chave do último item já entregue.
+     */
+    public List<Map<String, AttributeValue>> findModerationQueue(int max, Map<String, AttributeValue> startKey) {
+        List<Map<String, AttributeValue>> items = new ArrayList<>();
+        Map<String, AttributeValue> lastKey = startKey;
+        do {
+            Map<String, AttributeValue> from = lastKey;
+            int remaining = max - items.size();
+            var response = client.query(r -> {
+                r.tableName(wordsTable)
+                        .indexName(MODERATION_INDEX)
+                        .keyConditionExpression("moderationQueue = :queue")
+                        .expressionAttributeValues(Map.of(":queue", AttributeValue.fromS(QUEUE_PENDING)))
+                        .scanIndexForward(true)
+                        .limit(remaining);
+                if (from != null) {
+                    r.exclusiveStartKey(from);
+                }
+            });
+            items.addAll(response.items());
+            lastKey = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty()
+                    ? response.lastEvaluatedKey() : null;
+        } while (items.size() < max && lastKey != null);
+        return items;
+    }
+
+    /**
+     * Altera campos de um sentido e os contadores da palavra em uma única escrita.
+     * Só grava se a palavra ainda estiver na versão lida e o sentido em um dos status
+     * esperados; os contadores vêm calculados de quem chama, a partir dessa mesma versão.
+     *
+     * @param senseFields campos do sentido a gravar (nome → valor)
+     * @return false se a palavra mudou desde a leitura ou o sentido não está no status esperado
+     */
+    public boolean updateSense(String wordId, long expectedVersion, String senseId,
+                               Collection<String> expectedStatuses, Map<String, AttributeValue> senseFields,
+                               int publishedCount, int pendingCount, String now, String actorId) {
+        Map<String, String> names = new HashMap<>();
+        Map<String, AttributeValue> values = new HashMap<>();
+        names.put("#sid", senseId);
+        names.put("#status", "status");
+
+        List<String> sets = new ArrayList<>();
+        int i = 0;
+        for (Map.Entry<String, AttributeValue> field : senseFields.entrySet()) {
+            // Nomes por marcador: "status" e "order" são palavras reservadas do DynamoDB.
+            names.put("#f" + i, field.getKey());
+            values.put(":f" + i, field.getValue());
+            sets.add("senses.#sid.#f" + i + " = :f" + i);
+            i++;
+        }
+        sets.add("publishedCount = :published");
+        sets.add("pendingCount = :pending");
+        sets.add("updatedAt = :now");
+        sets.add("updatedBy = :actor");
+        values.put(":published", AttributeValue.fromN(Integer.toString(publishedCount)));
+        values.put(":pending", AttributeValue.fromN(Integer.toString(pendingCount)));
+        values.put(":now", AttributeValue.fromS(now));
+        values.put(":actor", AttributeValue.fromS(actorId));
+        values.put(":one", AttributeValue.fromN("1"));
+        values.put(":version", AttributeValue.fromN(Long.toString(expectedVersion)));
+
+        // A palavra fica na fila enquanto houver sentido em aberto, e sai na mesma escrita em que zera.
+        String queue;
+        if (pendingCount > 0) {
+            sets.add("moderationQueue = :queue");
+            values.put(":queue", AttributeValue.fromS(QUEUE_PENDING));
+            queue = "";
+        } else {
+            queue = " REMOVE moderationQueue";
+        }
+
+        List<String> statusMarkers = new ArrayList<>();
+        int s = 0;
+        for (String status : expectedStatuses) {
+            values.put(":s" + s, AttributeValue.fromS(status));
+            statusMarkers.add(":s" + s);
+            s++;
+        }
+
+        String update = "SET " + String.join(", ", sets) + queue + " ADD version :one";
+        String condition = "version = :version AND senses.#sid.#status IN (" + String.join(", ", statusMarkers) + ")";
+        try {
+            client.updateItem(r -> r.tableName(wordsTable)
+                    .key(wordKey(wordId))
+                    .updateExpression(update)
+                    .conditionExpression(condition)
+                    .expressionAttributeNames(names)
+                    .expressionAttributeValues(values));
+            return true;
+        } catch (ConditionalCheckFailedException e) {
+            return false;
         }
     }
 

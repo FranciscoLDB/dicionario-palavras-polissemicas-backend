@@ -24,4 +24,11 @@ public class LogEmailSender implements EmailSender {
     public void sendContributionReceived(String toEmail, String name, String term, String senseTitle) {
         log.info("[E-MAIL LOCAL] Sugestão recebida, para {}: \"{}\" ({})", toEmail, term, senseTitle);
     }
+
+    @Override
+    public void sendContributionStatus(String toEmail, String name, String term, String senseTitle,
+                                       String status, String reviewNote) {
+        log.info("[E-MAIL LOCAL] Sugestão {} , para {}: \"{}\" ({}){}", status, toEmail, term, senseTitle,
+                reviewNote == null ? "" : " - observação: " + reviewNote);
+    }
 }

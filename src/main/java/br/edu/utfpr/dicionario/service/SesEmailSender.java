@@ -19,6 +19,8 @@ public class SesEmailSender implements EmailSender {
     private static final String CONTRIBUTION_RECEIVED_SUBJECT =
             "Recebemos sua sugestão - Dicionário de Palavras Polissêmicas";
 
+    private static final String SUBJECT_SUFFIX = " - Dicionário de Palavras Polissêmicas";
+
     private final SesV2Client ses;
     private final String from;
 
@@ -69,6 +71,45 @@ public class SesEmailSender implements EmailSender {
                 + "<p>A equipe vai analisar. Você recebe outro e-mail quando houver resposta.</p>"
                 + "<p>Obrigado por ajudar!</p>";
         send(toEmail, CONTRIBUTION_RECEIVED_SUBJECT, text, html);
+    }
+
+    @Override
+    public void sendContributionStatus(String toEmail, String name, String term, String senseTitle,
+                                       String status, String reviewNote) {
+        String subject;
+        String message;
+        switch (status) {
+            case "APPROVED" -> {
+                subject = "Sua sugestão foi aprovada";
+                message = "Sua sugestão foi aprovada e já aparece no dicionário.";
+            }
+            case "IN_RECORDING" -> {
+                subject = "Sua sugestão foi aceita";
+                message = "Sua sugestão foi aceita. A equipe vai gravar o vídeo em Libras. "
+                        + "Você recebe outro e-mail quando ela for publicada.";
+            }
+            case "REJECTED" -> {
+                subject = "Sua sugestão não foi aprovada";
+                message = "Sua sugestão não foi aprovada.";
+            }
+            default -> throw new IllegalArgumentException("Status sem e-mail: " + status);
+        }
+        String greeting = name == null || name.isBlank() ? "Olá!" : "Olá, " + name + "!";
+        String noteLabel = "REJECTED".equals(status) ? "Motivo: " : "Observação da equipe: ";
+
+        String text = greeting + "\n\n"
+                + message + "\n\n"
+                + "Palavra: " + term + "\n"
+                + "Sentido: " + senseTitle + "\n"
+                + (reviewNote == null ? "" : "\n" + noteLabel + reviewNote + "\n")
+                + "\nObrigado por ajudar!";
+        String html = "<p>" + HtmlUtils.htmlEscape(greeting) + "</p>"
+                + "<p>" + HtmlUtils.htmlEscape(message) + "</p>"
+                + "<p>Palavra: <strong>" + HtmlUtils.htmlEscape(term) + "</strong><br>"
+                + "Sentido: <strong>" + HtmlUtils.htmlEscape(senseTitle) + "</strong></p>"
+                + (reviewNote == null ? "" : "<p>" + noteLabel + HtmlUtils.htmlEscape(reviewNote) + "</p>")
+                + "<p>Obrigado por ajudar!</p>";
+        send(toEmail, subject + SUBJECT_SUFFIX, text, html);
     }
 
     private void send(String toEmail, String subject, String text, String html) {

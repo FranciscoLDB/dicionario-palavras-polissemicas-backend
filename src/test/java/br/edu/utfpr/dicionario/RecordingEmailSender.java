@@ -32,6 +32,23 @@ public class RecordingEmailSender implements EmailSender {
         receivedByEmail.computeIfAbsent(toEmail, k -> new CopyOnWriteArrayList<>()).add(term + " | " + senseTitle);
     }
 
+    private final Map<String, List<String>> statusByEmail = new ConcurrentHashMap<>();
+
+    @Override
+    public void sendContributionStatus(String toEmail, String name, String term, String senseTitle,
+                                       String status, String reviewNote) {
+        if (failContributionEmails) {
+            throw new IllegalStateException("falha simulada no envio");
+        }
+        statusByEmail.computeIfAbsent(toEmail, k -> new CopyOnWriteArrayList<>())
+                .add(status + " | " + term + " | " + senseTitle + (reviewNote == null ? "" : " | " + reviewNote));
+    }
+
+    /** Avisos de mudança de status, no formato "STATUS | termo | título[ | observação]". */
+    public List<String> contributionStatusFor(String email) {
+        return statusByEmail.getOrDefault(email, List.of());
+    }
+
     /** Avisos de "sugestão recebida" enviados para o e-mail, no formato "termo | título". */
     public List<String> contributionsReceivedFor(String email) {
         return receivedByEmail.getOrDefault(email, List.of());
