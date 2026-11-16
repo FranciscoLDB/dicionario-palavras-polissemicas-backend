@@ -24,8 +24,8 @@ info:
     **Estado em 16/11/2026**
 
     - No ar em `dev`: consulta de palavras, autenticação e gestão de usuários.
-    - As rotas de **Contribuições**, **Moderação** e **Cadastro de palavras** já funcionam na API
-      local, mas ainda não na AWS.
+    - As rotas de **Contribuições**, **Moderação** e **Cadastro de palavras** funcionam também no
+      ambiente `dev` da AWS (desde 16/11/2026).
     - O envio de vídeo (colaborador) e de imagem (equipe) está em desenvolvimento e entra numa
       próxima versão deste arquivo.
     - O envio de e-mail está em modo de teste: só endereços verificados pela equipe recebem mensagens.
@@ -43,11 +43,11 @@ tags:
     description: Sugestões de palavras e sentidos. Exigem login; para sugerir, também e-mail verificado.
   - name: Moderação
     description: |
-      Análise das sugestões. Perfis ADMIN e MASTER. **Ainda não disponível na AWS; funciona na API local.**
+      Análise das sugestões. Perfis ADMIN e MASTER.
   - name: Cadastro de palavras
     description: |
       Criação, edição e remoção de palavras e sentidos pela equipe. Perfis ADMIN e MASTER.
-      Toda alteração exige a `version` da palavra. **Ainda não disponível na AWS; funciona na API local.**
+      Toda alteração exige a `version` da palavra.
   - name: Administração
     description: Gestão de usuários. Perfis ADMIN e MASTER.
   - name: Sistema
@@ -346,7 +346,7 @@ paths:
       tags: [Contribuições]
       summary: Sugere uma palavra ou um sentido
       description: |
-        **Ainda não disponível na AWS; funciona na API local.**
+       
 
         A sugestão fica `PENDING` até um administrador analisar e não aparece na consulta pública.
         Se a palavra já existe, a sugestão vira um sentido novo dela; o servidor decide isso sozinho
@@ -392,7 +392,7 @@ paths:
       tags: [Contribuições]
       summary: Minhas contribuições
       description: |
-        **Ainda não disponível na AWS; funciona na API local.**
+       
 
         Sugestões enviadas pela pessoa logada, da mais recente para a mais antiga, com o status atual.
       security:
