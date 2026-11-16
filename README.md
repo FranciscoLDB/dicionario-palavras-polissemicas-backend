@@ -154,7 +154,7 @@ O `sam build` executa os testes. A criação da distribuição CloudFront leva a
 ### Depois do deploy
 
 - **Verificar:** abra a saída `HealthUrl` (`https://XXXX.cloudfront.net/api/health`).
-- **Seed:** as tabelas são criadas pelo SAM; o seed grava as palavras iniciais e o MASTER. Roda da sua máquina, com as suas credenciais (o Lambda não escreve na tabela de palavras). Defina `AWS_REGION=us-east-2`, `WORDS_TABLE=words-dev`, `USERS_TABLE=users-dev`, `TOKENS_TABLE=tokens-dev`, `JWT_SECRET_PARAMETER=/tcc-dicionario/dev/jwt-secret`, `MASTER_EMAIL` e `MASTER_PASSWORD`, **sem** `DYNAMODB_ENDPOINT` nem `JWT_SECRET`, e rode `mvn spring-boot:run "-Dspring-boot.run.profiles=seed"`.
+- **Seed:** as tabelas são criadas pelo SAM; o seed grava as palavras iniciais e o MASTER. Roda da sua máquina, com as suas credenciais. Defina `AWS_REGION=us-east-2`, `WORDS_TABLE=words-dev`, `USERS_TABLE=users-dev`, `TOKENS_TABLE=tokens-dev`, `JWT_SECRET_PARAMETER=/tcc-dicionario/dev/jwt-secret`, `MASTER_EMAIL` e `MASTER_PASSWORD`, **sem** `DYNAMODB_ENDPOINT` nem `JWT_SECRET`, e rode `mvn spring-boot:run "-Dspring-boot.run.profiles=seed"`.
   - O SDK Java não lê as credenciais do `aws login` pelo `AWS_PROFILE`. Antes do seed, exporte credenciais temporárias para a sessão do PowerShell: `aws configure export-credentials --profile tcc --format powershell | Invoke-Expression`.
   - No Git Bash, defina também `MSYS_NO_PATHCONV=1`; sem isso o nome do parâmetro (que começa com `/`) é convertido em caminho do Windows.
 - **Front:** os arquivos vão para o bucket da saída `FrontendBucketName`.

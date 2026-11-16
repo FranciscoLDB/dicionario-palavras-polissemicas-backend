@@ -74,8 +74,9 @@ Resources:
           # Compilacao JIT mais leve: inicializacao mais rapida
           JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
       Policies:
-        # Palavras: somente leitura. Escrita entra com a spec de contribuicoes.
-        - DynamoDBReadPolicy:
+        # Palavras: leitura e escrita (sugestoes, moderacao e cadastro direto;
+        # specs/contribuicoes.md). Inclui ConditionCheckItem, usado nas transacoes.
+        - DynamoDBCrudPolicy:
             TableName: !Ref WordsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref UsersTable
