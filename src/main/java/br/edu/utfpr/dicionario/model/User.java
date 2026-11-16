@@ -3,6 +3,8 @@ package br.edu.utfpr.dicionario.model;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 
+import java.util.List;
+
 /** Item da tabela users. Ver docs/DATA_MODEL.md. */
 @DynamoDbBean
 public class User {
@@ -18,8 +20,16 @@ public class User {
     private String lockedUntil;
     private String verificationWindowStart;
     private Integer verificationSentCount;
+    private List<ContributionRef> contributions;
     private String createdAt;
     private String createdBy;
+
+    /**
+     * Referências às contribuições enviadas, na ordem de envio. Mapeado aqui para que uma
+     * gravação do usuário inteiro não apague a lista; quem acrescenta é o ContributionRepository.
+     */
+    public List<ContributionRef> getContributions() { return contributions; }
+    public void setContributions(List<ContributionRef> contributions) { this.contributions = contributions; }
 
     @DynamoDbPartitionKey
     public String getUserId() { return userId; }

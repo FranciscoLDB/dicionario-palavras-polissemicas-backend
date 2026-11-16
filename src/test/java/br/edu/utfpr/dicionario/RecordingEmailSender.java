@@ -21,6 +21,27 @@ public class RecordingEmailSender implements EmailSender {
         linksByEmail.computeIfAbsent(toEmail, k -> new CopyOnWriteArrayList<>()).add(link);
     }
 
+    private final Map<String, List<String>> receivedByEmail = new ConcurrentHashMap<>();
+    private volatile boolean failContributionEmails;
+
+    @Override
+    public void sendContributionReceived(String toEmail, String name, String term, String senseTitle) {
+        if (failContributionEmails) {
+            throw new IllegalStateException("falha simulada no envio");
+        }
+        receivedByEmail.computeIfAbsent(toEmail, k -> new CopyOnWriteArrayList<>()).add(term + " | " + senseTitle);
+    }
+
+    /** Avisos de "sugestão recebida" enviados para o e-mail, no formato "termo | título". */
+    public List<String> contributionsReceivedFor(String email) {
+        return receivedByEmail.getOrDefault(email, List.of());
+    }
+
+    /** Faz os avisos de contribuição falharem, para testar que a falha não desfaz a gravação. */
+    public void failContributionEmails(boolean fail) {
+        this.failContributionEmails = fail;
+    }
+
     public List<String> linksFor(String email) {
         return linksByEmail.getOrDefault(email, List.of());
     }

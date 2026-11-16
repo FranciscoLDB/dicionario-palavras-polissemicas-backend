@@ -19,4 +19,9 @@ public class LogEmailSender implements EmailSender {
     public void sendVerification(String toEmail, String name, String link) {
         log.info("[E-MAIL LOCAL] Verificação para {}: {}", toEmail, link);
     }
+
+    @Override
+    public void sendContributionReceived(String toEmail, String name, String term, String senseTitle) {
+        log.info("[E-MAIL LOCAL] Sugestão recebida, para {}: \"{}\" ({})", toEmail, term, senseTitle);
+    }
 }

@@ -16,6 +16,9 @@ public class SesEmailSender implements EmailSender {
 
     private static final String SUBJECT = "Confirme seu e-mail - Dicionário de Palavras Polissêmicas";
 
+    private static final String CONTRIBUTION_RECEIVED_SUBJECT =
+            "Recebemos sua sugestão - Dicionário de Palavras Polissêmicas";
+
     private final SesV2Client ses;
     private final String from;
 
@@ -48,11 +51,32 @@ public class SesEmailSender implements EmailSender {
                 + "<p>O link vale por 24 horas.</p>"
                 + "<p>Se você não criou uma conta, ignore este e-mail.</p>";
 
+        send(toEmail, SUBJECT, text, html);
+    }
+
+    @Override
+    public void sendContributionReceived(String toEmail, String name, String term, String senseTitle) {
+        String text = "Olá, " + name + "!\n\n"
+                + "Recebemos sua sugestão para o dicionário.\n\n"
+                + "Palavra: " + term + "\n"
+                + "Sentido: " + senseTitle + "\n\n"
+                + "A equipe vai analisar. Você recebe outro e-mail quando houver resposta.\n\n"
+                + "Obrigado por ajudar!";
+        String html = "<p>Olá, " + HtmlUtils.htmlEscape(name) + "!</p>"
+                + "<p>Recebemos sua sugestão para o dicionário.</p>"
+                + "<p>Palavra: <strong>" + HtmlUtils.htmlEscape(term) + "</strong><br>"
+                + "Sentido: <strong>" + HtmlUtils.htmlEscape(senseTitle) + "</strong></p>"
+                + "<p>A equipe vai analisar. Você recebe outro e-mail quando houver resposta.</p>"
+                + "<p>Obrigado por ajudar!</p>";
+        send(toEmail, CONTRIBUTION_RECEIVED_SUBJECT, text, html);
+    }
+
+    private void send(String toEmail, String subject, String text, String html) {
         ses.sendEmail(request -> request
                 .fromEmailAddress(from)
                 .destination(d -> d.toAddresses(toEmail))
                 .content(c -> c.simple(m -> m
-                        .subject(s -> s.data(SUBJECT).charset("UTF-8"))
+                        .subject(s -> s.data(subject).charset("UTF-8"))
                         .body(b -> b
                                 .text(t -> t.data(text).charset("UTF-8"))
                                 .html(h -> h.data(html).charset("UTF-8"))))));

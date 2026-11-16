@@ -14,6 +14,8 @@ Todas as rotas ficam sob `/api`.
 | `GET /api/words?letter=b` | público | O mesmo, só para uma letra |
 | `GET /api/words/{wordId}` | público | Palavra com os sentidos aprovados |
 | `GET /api/words/search?q=bamco` | público | Busca aproximada, até 10 resultados |
+| `POST /api/contributions` | login + e-mail verificado | Sugere palavra ou sentido (fica `PENDING`); por enquanto só `mode: RECORDING_REQUEST` |
+| `GET /api/contributions/mine` | login | Sugestões enviadas pela pessoa, com o status atual |
 | `POST /api/auth/register` | público | Cria uma conta `USER` não verificada e envia o link de verificação (24 h) |
 | `POST /api/auth/verify-email` | público | Confirma o e-mail com o token do link (uso único) |
 | `POST /api/auth/resend-verification` | autenticado | Reenvia o link; no máximo 3 por hora |

@@ -1,0 +1,328 @@
+package br.edu.utfpr.dicionario.service;
+
+import br.edu.utfpr.dicionario.dto.ContributionRequest;
+import br.edu.utfpr.dicionario.dto.ContributionResponse;
+import br.edu.utfpr.dicionario.dto.MyContributionItem;
+import br.edu.utfpr.dicionario.dto.MyContributionsResponse;
+import br.edu.utfpr.dicionario.model.ContributionMode;
+import br.edu.utfpr.dicionario.model.ContributionRef;
+import br.edu.utfpr.dicionario.model.ContributionType;
+import br.edu.utfpr.dicionario.model.Sense;
+import br.edu.utfpr.dicionario.model.User;
+import br.edu.utfpr.dicionario.model.UserStatus;
+import br.edu.utfpr.dicionario.repository.ContributionRepository;
+import br.edu.utfpr.dicionario.repository.ContributionRepository.Outcome;
+import br.edu.utfpr.dicionario.repository.UserRepository;
+import br.edu.utfpr.dicionario.util.TermNormalizer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/** Sugestões de palavras e sentidos e "minhas contribuições" (specs/contribuicoes.md). */
+@Service
+public class ContributionService {
+
+    static final int MAX_OPEN_PER_USER = 10;
+    static final int TERM_MAX = 60;
+    static final int TERM_MAX_WORDS = 5;
+    static final int TITLE_MIN = 3;
+    static final int TITLE_MAX = 80;
+    static final int EXPLANATION_MIN = 10;
+    static final int EXPLANATION_MAX = 500;
+    static final int EXAMPLE_MAX = 300;
+    static final int GRAMMATICAL_CLASS_MAX = 30;
+
+    static final String SOURCE_COLLABORATOR = "COLABORADOR";
+    private static final Set<String> OPEN_STATUSES = Set.of(Sense.STATUS_PENDING, Sense.STATUS_IN_RECORDING);
+    /** Tentativas para o caso de outra escrita mexer na mesma palavra ao mesmo tempo. */
+    private static final int MAX_ATTEMPTS = 5;
+
+    private static final Logger log = LoggerFactory.getLogger(ContributionService.class);
+
+    private final ContributionRepository contributions;
+    private final UserRepository users;
+    private final EmailSender emailSender;
+    private final Clock clock;
+
+    public ContributionService(ContributionRepository contributions, UserRepository users,
+                               EmailSender emailSender, Clock clock) {
+        this.contributions = contributions;
+        this.users = users;
+        this.emailSender = emailSender;
+        this.clock = clock;
+    }
+
+    // ---------- Sugerir (RF-CONT-01) ----------
+
+    public ContributionResponse submit(String userId, ContributionRequest request) {
+        String term = clean(request.term());
+        String title = clean(request.title());
+        String explanation = clean(request.explanation());
+        String example = clean(request.example());
+        String grammaticalClass = clean(request.grammaticalClass());
+        validate(term, title, explanation, example, grammaticalClass, request.mode());
+
+        // Lido do banco, e não do token: bloqueio e verificação valem na hora.
+        User user = users.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida."));
+        if (!isAllowed(user)) {
+            throw notAllowed();
+        }
+        if (countOpen(user) >= MAX_OPEN_PER_USER) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Você já tem " + MAX_OPEN_PER_USER + " sugestões em análise. Aguarde a resposta para enviar outras.");
+        }
+
+        String normalizedTerm = TermNormalizer.normalize(term);
+        String wordId = TermNormalizer.wordId(term);
+        String senseId = UUID.randomUUID().toString();
+        String now = clock.instant().toString();
+        Map<String, AttributeValue> ref = Map.of(
+                "wordId", AttributeValue.fromS(wordId),
+                "senseId", AttributeValue.fromS(senseId),
+                "submittedAt", AttributeValue.fromS(now));
+
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            Optional<Map<String, AttributeValue>> existing = contributions.findWord(wordId);
+            // Sem sentido publicado, para o público a palavra ainda não existe.
+            ContributionType type = existing.map(w -> number(w, "publishedCount") > 0).orElse(false)
+                    ? ContributionType.NEW_SENSE : ContributionType.NEW_WORD;
+            int order = existing.map(ContributionService::maxOrder).orElse(0) + 1;
+            Map<String, AttributeValue> sense = senseItem(senseId, title, explanation, example, grammaticalClass,
+                    order, user, now, type, request.mode());
+
+            Outcome outcome = existing.isPresent()
+                    ? contributions.addSense(wordId, senseId, sense, now, userId, ref)
+                    : contributions.createWordWithSense(
+                            wordItem(wordId, term, normalizedTerm, senseId, sense, now), userId, ref);
+
+            switch (outcome) {
+                case OK -> {
+                    log.info("Contribuição recebida (userId={}, wordId={}, senseId={}, type={})",
+                            userId, wordId, senseId, type);
+                    notifyReceived(user, existing.map(w -> text(w, "term")).orElse(term), title);
+                    return new ContributionResponse(wordId, senseId, type, Sense.STATUS_PENDING);
+                }
+                case USER_NOT_ALLOWED -> throw notAllowed();
+                // WORD_EXISTS, WORD_MISSING e CONFLICT: o estado mudou entre a leitura e a
+                // escrita; a próxima volta relê a palavra e escolhe o caminho certo.
+                default -> pause(attempt);
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Não foi possível registrar a sugestão agora. Tente de novo.");
+    }
+
+    private void validate(String term, String title, String explanation, String example,
+                          String grammaticalClass, ContributionMode mode) {
+        if (term == null || term.length() > TERM_MAX) {
+            throw badRequest("Informe a palavra, com até " + TERM_MAX + " caracteres.");
+        }
+        String normalized = TermNormalizer.normalize(term);
+        // Só letras, separadas por um espaço ou hífen: é o que cabe no wordId (a–z e hífen).
+        if (!normalized.matches("[a-z]+([ -][a-z]+)*")) {
+            throw badRequest("A palavra deve ter só letras, espaços e hífens.");
+        }
+        if (normalized.split(" ").length > TERM_MAX_WORDS) {
+            throw badRequest("A expressão deve ter no máximo " + TERM_MAX_WORDS + " palavras.");
+        }
+        requireLength("título do sentido", title, TITLE_MIN, TITLE_MAX);
+        requireLength("explicação", explanation, EXPLANATION_MIN, EXPLANATION_MAX);
+        if (example != null && example.length() > EXAMPLE_MAX) {
+            throw badRequest("O exemplo deve ter até " + EXAMPLE_MAX + " caracteres.");
+        }
+        if (grammaticalClass != null && grammaticalClass.length() > GRAMMATICAL_CLASS_MAX) {
+            throw badRequest("A classe gramatical deve ter até " + GRAMMATICAL_CLASS_MAX + " caracteres.");
+        }
+        if (mode == null) {
+            throw badRequest("Informe o modo: RECORDING_REQUEST ou VIDEO_UPLOAD.");
+        }
+        if (mode == ContributionMode.VIDEO_UPLOAD) {
+            // Fase 4 de specs/contribuicoes.md.
+            throw badRequest("O envio de vídeo ainda não está disponível. Use o modo RECORDING_REQUEST.");
+        }
+    }
+
+    private static void requireLength(String field, String value, int min, int max) {
+        if (value == null || value.length() < min || value.length() > max) {
+            throw badRequest("O campo " + field + " deve ter de " + min + " a " + max + " caracteres.");
+        }
+    }
+
+    /** Quantas contribuições do usuário ainda aguardam decisão. */
+    private int countOpen(User user) {
+        List<ContributionRef> refs = user.getContributions();
+        if (refs == null || refs.size() < MAX_OPEN_PER_USER) {
+            return 0; // com menos referências que o limite, não há como ter atingido
+        }
+        Map<String, Map<String, AttributeValue>> words =
+                contributions.findWords(refs.stream().map(ContributionRef::getWordId).toList());
+        int open = 0;
+        for (ContributionRef ref : refs) {
+            Map<String, AttributeValue> sense = sense(words.get(ref.getWordId()), ref.getSenseId());
+            if (sense != null && OPEN_STATUSES.contains(text(sense, "status"))) {
+                open++;
+            }
+        }
+        return open;
+    }
+
+    private Map<String, AttributeValue> senseItem(String senseId, String title, String explanation, String example,
+                                                  String grammaticalClass, int order, User user, String now,
+                                                  ContributionType type, ContributionMode mode) {
+        Map<String, AttributeValue> contribution = new HashMap<>();
+        contribution.put("submittedBy", AttributeValue.fromS(user.getUserId()));
+        contribution.put("submittedAt", AttributeValue.fromS(now));
+        contribution.put("type", AttributeValue.fromS(type.name()));
+        contribution.put("mode", AttributeValue.fromS(mode.name()));
+        // Cópia do e-mail no momento do envio: é para onde vão os avisos desta contribuição.
+        contribution.put("contactEmail", AttributeValue.fromS(user.getEmail()));
+
+        Map<String, AttributeValue> sense = new HashMap<>();
+        sense.put("senseId", AttributeValue.fromS(senseId));
+        sense.put("title", AttributeValue.fromS(title));
+        sense.put("explanation", AttributeValue.fromS(explanation));
+        if (example != null) {
+            sense.put("example", AttributeValue.fromS(example));
+        }
+        if (grammaticalClass != null) {
+            sense.put("grammaticalClass", AttributeValue.fromS(grammaticalClass));
+        }
+        sense.put("source", AttributeValue.fromS(SOURCE_COLLABORATOR));
+        sense.put("order", AttributeValue.fromN(Integer.toString(order)));
+        sense.put("status", AttributeValue.fromS(Sense.STATUS_PENDING));
+        sense.put("contribution", AttributeValue.fromM(contribution));
+        return sense;
+    }
+
+    /** Palavra nova: nasce sem sentido publicado, então não aparece no site público. */
+    private Map<String, AttributeValue> wordItem(String wordId, String term, String normalizedTerm, String senseId,
+                                                 Map<String, AttributeValue> sense, String now) {
+        Map<String, AttributeValue> word = new HashMap<>();
+        word.put("wordId", AttributeValue.fromS(wordId));
+        word.put("term", AttributeValue.fromS(term));
+        word.put("normalizedTerm", AttributeValue.fromS(normalizedTerm));
+        word.put("firstLetter", AttributeValue.fromS(TermNormalizer.firstLetter(normalizedTerm)));
+        word.put("publishedCount", AttributeValue.fromN("0"));
+        word.put("pendingCount", AttributeValue.fromN("1"));
+        word.put("moderationQueue", AttributeValue.fromS(ContributionRepository.QUEUE_PENDING));
+        word.put("lastSubmittedAt", AttributeValue.fromS(now));
+        word.put("senses", AttributeValue.fromM(Map.of(senseId, AttributeValue.fromM(sense))));
+        word.put("version", AttributeValue.fromN("1"));
+        word.put("createdAt", AttributeValue.fromS(now));
+        word.put("updatedAt", AttributeValue.fromS(now));
+        return word;
+    }
+
+    private void notifyReceived(User user, String term, String title) {
+        try {
+            emailSender.sendContributionReceived(user.getEmail(), user.getName(), term, title);
+        } catch (RuntimeException e) {
+            // A sugestão já está gravada; a falha no aviso não a desfaz.
+            log.error("Falha ao enviar e-mail de recebimento da contribuição (userId={}): {}",
+                    user.getUserId(), e.toString());
+        }
+    }
+
+    // ---------- Minhas contribuições (RF-CONT-03) ----------
+
+    public MyContributionsResponse listMine(String userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida."));
+        List<ContributionRef> refs = user.getContributions();
+        if (refs == null || refs.isEmpty()) {
+            return new MyContributionsResponse(List.of());
+        }
+        Map<String, Map<String, AttributeValue>> words =
+                contributions.findWords(refs.stream().map(ContributionRef::getWordId).toList());
+
+        List<MyContributionItem> items = new ArrayList<>();
+        // A lista do usuário está na ordem de envio; a resposta vai da mais recente para a mais antiga.
+        for (int i = refs.size() - 1; i >= 0; i--) {
+            ContributionRef ref = refs.get(i);
+            Map<String, AttributeValue> word = words.get(ref.getWordId());
+            Map<String, AttributeValue> sense = sense(word, ref.getSenseId());
+            if (sense == null) {
+                continue; // sentido removido por um admin
+            }
+            Map<String, AttributeValue> contribution = sense.containsKey("contribution")
+                    ? sense.get("contribution").m() : Map.of();
+            items.add(new MyContributionItem(ref.getWordId(), text(word, "term"), ref.getSenseId(),
+                    text(sense, "title"), text(contribution, "type"), text(contribution, "mode"),
+                    text(sense, "status"), ref.getSubmittedAt(),
+                    text(sense, "reviewedAt"), text(sense, "reviewNote")));
+        }
+        return new MyContributionsResponse(items);
+    }
+
+    // ---------- Apoio ----------
+
+    private static boolean isAllowed(User user) {
+        return user.getStatus() == UserStatus.ACTIVE && user.isVerified();
+    }
+
+    private static ResponseStatusException notAllowed() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Para enviar sugestões, confirme seu e-mail. Se já confirmou, sua conta pode estar bloqueada.");
+    }
+
+    private static ResponseStatusException badRequest(String detail) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, detail);
+    }
+
+    /** Apara e reduz espaços repetidos; vazio vira nulo. */
+    private static String clean(String value) {
+        if (value == null) {
+            return null;
+        }
+        String cleaned = value.strip().replaceAll("\\s+", " ");
+        return cleaned.isEmpty() ? null : cleaned;
+    }
+
+    private static Map<String, AttributeValue> sense(Map<String, AttributeValue> word, String senseId) {
+        if (word == null || !word.containsKey("senses")) {
+            return null;
+        }
+        AttributeValue sense = word.get("senses").m().get(senseId);
+        return sense == null ? null : sense.m();
+    }
+
+    private static int maxOrder(Map<String, AttributeValue> word) {
+        if (!word.containsKey("senses")) {
+            return 0;
+        }
+        return word.get("senses").m().values().stream()
+                .mapToInt(s -> number(s.m(), "order"))
+                .max().orElse(0);
+    }
+
+    private static String text(Map<String, AttributeValue> item, String key) {
+        AttributeValue value = item.get(key);
+        return value == null ? null : value.s();
+    }
+
+    private static int number(Map<String, AttributeValue> item, String key) {
+        AttributeValue value = item.get(key);
+        return value == null || value.n() == null ? 0 : Integer.parseInt(value.n());
+    }
+
+    private static void pause(int attempt) {
+        try {
+            Thread.sleep(20L * attempt);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
