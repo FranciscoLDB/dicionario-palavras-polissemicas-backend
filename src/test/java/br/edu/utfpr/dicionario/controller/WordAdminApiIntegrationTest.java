@@ -185,7 +185,8 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         String wordId = term.toLowerCase();
         json(adminToken, post("/api/admin/words"),
                 "{\"term\": \"" + term + "\", " + sentido("Primeiro sentido",
-                        "\"example\": \"Frase.\", \"youtubeVideo\": \"" + VIDEO + "\", \"source\": \"INES\", "
+                        "\"example\": \"Frase.\", \"category\": \"Cotidiano\", "
+                                + "\"youtubeVideo\": \"" + VIDEO + "\", \"source\": \"INES\", "
                                 + "\"imageKey\": \"https://placehold.co/10x10.png\"") + "}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.wordId").value(wordId))
@@ -194,6 +195,7 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.senses[0].status").value("APPROVED"))
                 .andExpect(jsonPath("$.senses[0].source").value("INES"))
+                .andExpect(jsonPath("$.senses[0].category").value("Cotidiano"))
                 .andExpect(jsonPath("$.senses[0].order").value(1))
                 .andExpect(jsonPath("$.senses[0].youtubeVideoId").value("abc123DEF45"))
                 .andExpect(jsonPath("$.senses[0].reviewedBy").value(admin.getUserId()))
@@ -202,6 +204,7 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         mockMvc.perform(get("/api/words/" + wordId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.senses[0].title").value("Primeiro sentido"))
+                .andExpect(jsonPath("$.senses[0].category").value("Cotidiano"))
                 .andExpect(jsonPath("$.senses[0].imageUrl").value("https://placehold.co/10x10.png"));
         mockMvc.perform(get("/api/words").param("letter", "c"))
                 .andExpect(jsonPath("$.items[*].wordId", hasItem(wordId)));
@@ -218,7 +221,9 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
                 "{\"term\": \"" + term + "\", " + sentido("Sentido",
                         "\"youtubeVideo\": \"" + VIDEO + "\", \"source\": \"COLABORADOR\"") + "}",
                 "{\"term\": \"" + term + "\", " + sentido("Sentido",
-                        "\"youtubeVideo\": \"" + VIDEO + "\", \"order\": 0") + "}"
+                        "\"youtubeVideo\": \"" + VIDEO + "\", \"order\": 0") + "}",
+                "{\"term\": \"" + term + "\", " + sentido("Sentido",
+                        "\"youtubeVideo\": \"" + VIDEO + "\", \"category\": \"" + "x".repeat(51) + "\"") + "}"
         };
         for (String body : invalidos) {
             json(adminToken, post("/api/admin/words"), body).andExpect(status().isBadRequest());

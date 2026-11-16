@@ -111,7 +111,7 @@ public class WordService {
 
     private SenseResponse toResponse(String senseId, Sense s) {
         return new SenseResponse(senseId, s.getTitle(), s.getExplanation(), s.getExample(),
-                s.getGrammaticalClass(), s.getYoutubeVideoId(), imageUrl(s.getImageKey()), s.getSource());
+                s.getGrammaticalClass(), s.getCategory(), s.getYoutubeVideoId(), imageUrl(s.getImageKey()), s.getSource());
     }
 
     /** imageKey que já é uma URL passa direto; chave do S3 depende da URL base das imagens. */

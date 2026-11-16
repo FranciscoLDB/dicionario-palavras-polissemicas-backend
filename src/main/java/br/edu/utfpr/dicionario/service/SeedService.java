@@ -24,7 +24,7 @@ public class SeedService {
     }
 
     public record SeedSense(String senseId, String title, String explanation, String example,
-                            String grammaticalClass, String youtubeVideoId, String imageKey,
+                            String grammaticalClass, String category, String youtubeVideoId, String imageKey,
                             String source, String status) {
     }
 
@@ -83,6 +83,7 @@ public class SeedService {
             sense.setExplanation(seedSense.explanation());
             sense.setExample(seedSense.example());
             sense.setGrammaticalClass(seedSense.grammaticalClass());
+            sense.setCategory(seedSense.category());
             sense.setYoutubeVideoId(seedSense.youtubeVideoId());
             sense.setImageKey(seedSense.imageKey());
             sense.setSource(seedSense.source());

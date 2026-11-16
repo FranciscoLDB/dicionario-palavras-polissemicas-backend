@@ -5,6 +5,6 @@ package br.edu.utfpr.dicionario.dto;
  * {@code source} aceita EQUIPE (padrão) ou INES.
  */
 public record AdminCreateWordRequest(String term, String title, String explanation, String example,
-                                     String grammaticalClass, String youtubeVideo, String imageKey,
+                                     String grammaticalClass, String category, String youtubeVideo, String imageKey,
                                      String source, Integer order) {
 }

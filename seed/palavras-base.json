@@ -1,0 +1,857 @@
+[ {
+  "term" : "Acesso",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Reação repentina",
+    "explanation" : "Ataque rápido de emoção ou reação",
+    "example" : "Teve um acesso de tosse durante a apresentação.",
+    "grammaticalClass" : null,
+    "category" : "Saúde e corpo",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Entrada",
+    "explanation" : "Entrada em lugares ou sistemas",
+    "example" : "O acesso ao laboratório é por reconhecimento facial.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Direito",
+    "explanation" : "Direito de usar serviços ou informações",
+    "example" : "Pessoas com deficiência têm acesso prioritário.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Ato",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Teatro",
+    "explanation" : "Partes de uma obra teatral",
+    "example" : "Esta obra tem só um ato.",
+    "grammaticalClass" : null,
+    "category" : "Cultura e lazer",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Cerimônia",
+    "explanation" : "Formalidades de uma cerimônia",
+    "example" : "O ato solene teve lugar no salão de eventos da escola.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Ação",
+    "explanation" : "Ação, algo feito por alguém",
+    "example" : "Cometeram um ato de vandalismo em uma repartição pública.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Banco",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Financeiro",
+    "explanation" : "Lugar onde se guarda e movimenta dinheiro",
+    "example" : "O banco liberou um empréstimo para os agricultores.",
+    "grammaticalClass" : null,
+    "category" : "Dinheiro e finanças",
+    "youtubeVideoId" : "XpYEXGTm_AU",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Dados",
+    "explanation" : "Sistema para guardar e organizar dados no computador",
+    "example" : "O banco de dados da empresa guarda informações dos clientes.",
+    "grammaticalClass" : null,
+    "category" : "Tecnologia",
+    "youtubeVideoId" : "XpYEXGTm_AU",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Assento",
+    "explanation" : "Assento comprido para várias pessoas",
+    "example" : "Os idosos descansavam no banco da praça.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : "XpYEXGTm_AU",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Barra",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Situação difícil",
+    "explanation" : "Situação difícil ou complicada",
+    "example" : "Está difícil arrumar emprego, a barra está pesada.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Peça de metal",
+    "explanation" : "Objeto comprido e duro, geralmente de metal",
+    "example" : "O joalheiro derreteu uma barra de prata para fazer alianças.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Programas",
+    "explanation" : "Linha ou área em programas que mostra opções ou informações",
+    "example" : "Clique na impressora na barra de ferramentas do navegador.",
+    "grammaticalClass" : null,
+    "category" : "Tecnologia",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Base",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Apoio",
+    "explanation" : "Fundamento ou apoio",
+    "example" : "A base da coluna precisa ser reforçada.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : "9bEpDYV9uWE",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Química",
+    "explanation" : "Propriedade de um elemento químico",
+    "example" : "A substância é uma base forte.",
+    "grammaticalClass" : null,
+    "category" : "Ciências",
+    "youtubeVideoId" : "9bEpDYV9uWE",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Matemática",
+    "explanation" : "Base de um sistema numérico",
+    "example" : "O número está na base decimal.",
+    "grammaticalClass" : null,
+    "category" : "Ciências",
+    "youtubeVideoId" : "9bEpDYV9uWE",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Cabeça",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Líder",
+    "explanation" : "Pessoa que lidera um grupo",
+    "example" : "Como cabeça do setor, ela aprovava as contratações.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Corpo",
+    "explanation" : "Parte do corpo onde fica o cérebro",
+    "example" : "A cabeça humana tem bilhões de neurônios.",
+    "grammaticalClass" : null,
+    "category" : "Saúde e corpo",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Cabo",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Geografia",
+    "explanation" : "Ponta de terra que entra no mar",
+    "example" : "O Cabo da Boa Esperança era temido pelos navegadores.",
+    "grammaticalClass" : null,
+    "category" : "Natureza e lugares",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Cargo militar",
+    "explanation" : "Cargo nas forças armadas, abaixo de sargento",
+    "example" : "Ela foi promovida a cabo depois de dois anos.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Corda",
+    "explanation" : "Corda grossa usada em barcos",
+    "example" : "Os marinheiros amarraram o cabo no mastro.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Capital",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Cidade",
+    "explanation" : "Cidade principal de um estado ou país",
+    "example" : "Lisboa é a capital de Portugal.",
+    "grammaticalClass" : null,
+    "category" : "Natureza e lugares",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Investimento",
+    "explanation" : "Dinheiro ou bens usados para investir",
+    "example" : "Eles colocaram capital para abrir a empresa.",
+    "grammaticalClass" : null,
+    "category" : "Dinheiro e finanças",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Chave",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Solução",
+    "explanation" : "Coisa importante para resolver um problema",
+    "example" : "A pista foi a chave para resolver o crime.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Fechadura",
+    "explanation" : "Objeto para abrir ou fechar fechaduras",
+    "example" : "Perdi a chave do carro no parque.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Campeonato",
+    "explanation" : "Tabela de jogos em campeonatos",
+    "example" : "O Brasil lidera a chave B do torneio.",
+    "grammaticalClass" : null,
+    "category" : "Cultura e lazer",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Conselho",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Especialistas",
+    "explanation" : "Grupo de especialistas que orienta líderes",
+    "example" : "O conselho científico da OMS alertou sobre a nova variante.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Instituição",
+    "explanation" : "Grupo que toma decisões em instituições",
+    "example" : "O Conselho Tutelar protegeu a criança.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Sugestão",
+    "explanation" : "Sugestão para ajudar alguém a decidir",
+    "example" : "Seguiu o conselho da avó e passou mel na ferida.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Copo",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Recipiente",
+    "explanation" : "Recipiente para beber líquidos",
+    "example" : "Encheu o copo de água antes de beber.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Medida",
+    "explanation" : "Medida de 240ml usada em receitas",
+    "example" : "Coloque dois copos de farinha na massa.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Cura",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Saúde",
+    "explanation" : "Restabelecimento da saúde",
+    "example" : "O remédio trouxe a cura.",
+    "grammaticalClass" : null,
+    "category" : "Saúde e corpo",
+    "youtubeVideoId" : "mOlkAAp2cyI",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Alimentos",
+    "explanation" : "Processo de conservação de alimentos",
+    "example" : "A cura da carne leva vários dias.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : "mOlkAAp2cyI",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Dama",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Baralho",
+    "explanation" : "Carta do baralho",
+    "example" : "Ele tirou a dama de copas do baralho.",
+    "grammaticalClass" : null,
+    "category" : "Cultura e lazer",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Mulher",
+    "explanation" : "Mulher adulta",
+    "example" : "A dama virá pra festa hoje.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Jogo",
+    "explanation" : "Jogo de tabuleiro",
+    "example" : "Meu avô gosta de jogar xadrez, e minha avó prefere jogar dama.",
+    "grammaticalClass" : null,
+    "category" : "Cultura e lazer",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Elemento",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Parte de sistema",
+    "explanation" : "Parte que compõe um sistema",
+    "example" : "Esse sensor é um elemento importante do robô.",
+    "grammaticalClass" : null,
+    "category" : "Tecnologia",
+    "youtubeVideoId" : "Uuw-PjwJmxE",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Química",
+    "explanation" : "Parte constituinte básica da matéria",
+    "example" : "O ferro é um elemento químico.",
+    "grammaticalClass" : null,
+    "category" : "Ciências",
+    "youtubeVideoId" : "Uuw-PjwJmxE",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Matemática",
+    "explanation" : "Item pertencente a um conjunto",
+    "example" : "O número 5 é um elemento do conjunto.",
+    "grammaticalClass" : null,
+    "category" : "Ciências",
+    "youtubeVideoId" : "Uuw-PjwJmxE",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Encontrar",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Achar",
+    "explanation" : "Achar algo ou alguém",
+    "example" : "Achamos as chaves atrás do sofá.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Marcar encontro",
+    "explanation" : "Marcar de ver alguém",
+    "example" : "Vamos nos encontrar no café depois do trabalho.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Descobrir",
+    "explanation" : "Descobrir uma solução ou ideia",
+    "example" : "A equipe encontrou uma nova forma de reciclar plásticos.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Gato",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Gíria",
+    "explanation" : "Pessoa bonita (gíria)",
+    "example" : "Dizem que o novo ator é um gato.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Animal",
+    "explanation" : "Animal doméstico, popular como pet",
+    "example" : "Gatos são independentes e caçam bem.",
+    "grammaticalClass" : null,
+    "category" : "Natureza e lugares",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Ligação ilegal",
+    "explanation" : "Ligação elétrica feita de forma ilegal",
+    "example" : "A fiscalização encontrou um gato na rede elétrica.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Luz",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Energia elétrica",
+    "explanation" : "Energia elétrica ou iluminação artificial",
+    "example" : "A luz acabou durante o temporal.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Claridade",
+    "explanation" : "Radiação que podemos ver, clareia o ambiente",
+    "example" : "A luz do farol guiava os navios.",
+    "grammaticalClass" : null,
+    "category" : "Ciências",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Inspiração",
+    "explanation" : "Símbolo de conhecimento ou inspiração",
+    "example" : "O conselho foi uma luz nos momentos difíceis.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Língua",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Corpo",
+    "explanation" : "Órgão muscular na boca usado para falar e sentir sabores",
+    "example" : "A língua ajuda a perceber o gosto dos alimentos.",
+    "grammaticalClass" : null,
+    "category" : "Saúde e corpo",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Idioma",
+    "explanation" : "Forma de comunicação falada de um povo",
+    "example" : "A língua iorubá é estudada em vários países.",
+    "grammaticalClass" : null,
+    "category" : "Cultura e lazer",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Geografia",
+    "explanation" : "Faixa de terra que entra no mar ou rio",
+    "example" : "A língua de areia em Maragogi forma piscinas naturais.",
+    "grammaticalClass" : null,
+    "category" : "Natureza e lugares",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s4",
+    "title" : "Jeito de falar",
+    "explanation" : "Modo de se expressar, jeito de falar",
+    "example" : "Ele tem uma língua afiada e faz muitos comentários.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Manga",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Fruta",
+    "explanation" : "Fruta doce e suculenta",
+    "example" : "A manga estava ótima para suco.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : "ozslHIpMaxs",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Roupa",
+    "explanation" : "Parte da roupa que cobre o braço",
+    "example" : "A manga da camiseta rasgou.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : "ozslHIpMaxs",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Tubo",
+    "explanation" : "Tubo flexível para passar líquidos",
+    "example" : "Bombeiros usaram mangueiras para apagar o fogo.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : "ozslHIpMaxs",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Pena",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Sentimento",
+    "explanation" : "Sentimento de dó ou tristeza por alguém",
+    "example" : "Senti pena dos animais abandonados.",
+    "grammaticalClass" : null,
+    "category" : "Pessoas e relações",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Castigo",
+    "explanation" : "Castigo dado por lei",
+    "example" : "A pena por roubo pode ser de 10 anos.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Aves",
+    "explanation" : "Parte que cobre o corpo das aves",
+    "example" : "Colecionadores pagam caro por penas raras.",
+    "grammaticalClass" : null,
+    "category" : "Natureza e lugares",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Planta",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Vegetal",
+    "explanation" : "Ser vivo do reino vegetal, com raízes e folhas",
+    "example" : "A planta suculenta vive bem com pouca água.",
+    "grammaticalClass" : null,
+    "category" : "Natureza e lugares",
+    "youtubeVideoId" : "WC-ITQN4iOA",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Desenho",
+    "explanation" : "Desenho que mostra como será uma construção",
+    "example" : "A planta baixa mostra onde ficam os banheiros e a cozinha.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : "WC-ITQN4iOA",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Fábrica",
+    "explanation" : "Fábrica ou lugar onde se produz algo em grande quantidade",
+    "example" : "A planta automotiva de São Paulo exporta carros.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : "WC-ITQN4iOA",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Quadro",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Estrutura",
+    "explanation" : "Estrutura que sustenta partes de veículos",
+    "example" : "O quadro da bicicleta de carbono é mais leve.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Pintura",
+    "explanation" : "Pintura emoldurada para decoração",
+    "example" : "O quadro de Portinari foi vendido por muito dinheiro.",
+    "grammaticalClass" : null,
+    "category" : "Cultura e lazer",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Tabela",
+    "explanation" : "Tabela com dados ou informações",
+    "example" : "O quadro mostrou o aumento da violência.",
+    "grammaticalClass" : null,
+    "category" : "Trabalho e sociedade",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Resistência",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Esforço físico",
+    "explanation" : "Capacidade do corpo de aguentar esforço por muito tempo sem se cansar.",
+    "example" : "Ele tem muita resistência para correr.",
+    "grammaticalClass" : null,
+    "category" : "Saúde e corpo",
+    "youtubeVideoId" : "lcSMSO_M77E",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Elétrica",
+    "explanation" : "Dificuldade que um material tem para deixar a corrente elétrica passar.",
+    "example" : "A resistência elétrica do fio aumentou.",
+    "grammaticalClass" : null,
+    "category" : "Ciências",
+    "youtubeVideoId" : "lcSMSO_M77E",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Material",
+    "explanation" : "Capacidade de um material de aguentar força ou peso sem quebrar nem deformar.",
+    "example" : "A resistência do material é alta.",
+    "grammaticalClass" : null,
+    "category" : "Ciências",
+    "youtubeVideoId" : "lcSMSO_M77E",
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Tiro",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Ida rápida",
+    "explanation" : "Ida rápida para resolver algo (gíria)",
+    "example" : "Ele foi num tiro ao mercado comprar pão.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Disparo",
+    "explanation" : "Disparo de arma de fogo",
+    "example" : "O tiro foi ouvido de longe.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+}, {
+  "term" : "Vela",
+  "senses" : [ {
+    "senseId" : "s1",
+    "title" : "Motor",
+    "explanation" : "Peça do motor que ajuda na ignição",
+    "example" : "O mecânico trocou as velas do carro.",
+    "grammaticalClass" : null,
+    "category" : "Tecnologia",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s2",
+    "title" : "Cera",
+    "explanation" : "Cilindro de cera com pavio para iluminar",
+    "example" : "Soprou as velas do bolo de aniversário.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  }, {
+    "senseId" : "s3",
+    "title" : "Barco",
+    "explanation" : "Tecido que pega vento para mover barcos",
+    "example" : "Barcos a vela não usam combustível.",
+    "grammaticalClass" : null,
+    "category" : "Cotidiano",
+    "youtubeVideoId" : null,
+    "imageKey" : null,
+    "source" : "EQUIPE",
+    "status" : "APPROVED"
+  } ]
+} ]

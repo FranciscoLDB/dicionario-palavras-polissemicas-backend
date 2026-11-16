@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Dicionário de Palavras Polissêmicas - API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     API do dicionário de palavras polissêmicas para a Comunidade Surda (TCC UTFPR).
 
@@ -1103,10 +1103,17 @@ components:
           type: string
           nullable: true
           example: substantivo
+        category:
+          type: string
+          nullable: true
+          description: Categoria temática do sentido.
+          example: Dinheiro e finanças
         youtubeVideoId:
           type: string
           nullable: true
-          description: Id do vídeo em Libras no YouTube.
+          description: |
+            Id do vídeo em Libras no YouTube. Pode vir `null`: parte da carga inicial foi publicada
+            antes de os vídeos ficarem prontos; nesse caso mostre o sentido sem o player.
           example: jNQXAC9IVRw
         imageUrl:
           type: string
@@ -1309,6 +1316,11 @@ components:
           type: string
           maxLength: 30
           example: substantivo
+        category:
+          type: string
+          maxLength: 50
+          description: Categoria temática (texto livre).
+          example: Cotidiano
         youtubeVideo:
           type: string
           description: |
@@ -1342,6 +1354,9 @@ components:
           type: string
           nullable: true
         grammaticalClass:
+          type: string
+          nullable: true
+        category:
           type: string
           nullable: true
         youtubeVideoId:

@@ -270,7 +270,8 @@ public class ModerationService {
                     text(c, "type"), text(c, "mode"), text(c, "contactEmail"));
         }
         return new AdminSenseResponse(senseId, text(sense, "title"), text(sense, "explanation"),
-                text(sense, "example"), text(sense, "grammaticalClass"), text(sense, "youtubeVideoId"),
+                text(sense, "example"), text(sense, "grammaticalClass"), text(sense, "category"),
+                text(sense, "youtubeVideoId"),
                 text(sense, "imageKey"), text(sense, "source"),
                 sense.containsKey("order") ? number(sense, "order") : null, text(sense, "status"),
                 text(sense, "reviewedBy"), text(sense, "reviewedAt"), text(sense, "reviewNote"), info);

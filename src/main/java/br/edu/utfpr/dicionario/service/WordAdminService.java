@@ -33,6 +33,7 @@ import java.util.UUID;
 public class WordAdminService {
 
     static final int ORDER_MAX = 1000;
+    static final int CATEGORY_MAX = 50;
     static final String SOURCE_TEAM = "EQUIPE";
     private static final Set<String> CREATE_SOURCES = Set.of(SOURCE_TEAM, "INES");
     private static final Set<String> EDIT_SOURCES = Set.of(SOURCE_TEAM, "INES", ContributionService.SOURCE_COLLABORATOR);
@@ -58,7 +59,7 @@ public class WordAdminService {
         ContributionService.validateTerm(term);
         String source = createSource(request.source());
         SenseContent content = content(request.title(), request.explanation(), request.example(),
-                request.grammaticalClass(), request.youtubeVideo(), request.imageKey(), request.order());
+                request.grammaticalClass(), request.category(), request.youtubeVideo(), request.imageKey(), request.order());
         String videoId = requireVideo(content.videoId());
 
         String normalized = TermNormalizer.normalize(term);
@@ -134,7 +135,7 @@ public class WordAdminService {
         long version = requireVersion(request.version());
         String source = createSource(request.source());
         SenseContent content = content(request.title(), request.explanation(), request.example(),
-                request.grammaticalClass(), request.youtubeVideo(), request.imageKey(), request.order());
+                request.grammaticalClass(), request.category(), request.youtubeVideo(), request.imageKey(), request.order());
         String videoId = requireVideo(content.videoId());
         Map<String, AttributeValue> word = loadAtVersion(wordId, version);
 
@@ -163,7 +164,7 @@ public class WordAdminService {
         User actor = moderation.requireActor(actorId);
         long version = requireVersion(request.version());
         SenseContent content = content(request.title(), request.explanation(), request.example(),
-                request.grammaticalClass(), request.youtubeVideo(), request.imageKey(), request.order());
+                request.grammaticalClass(), request.category(), request.youtubeVideo(), request.imageKey(), request.order());
         Map<String, AttributeValue> word = loadAtVersion(wordId, version);
         Map<String, AttributeValue> senses = new HashMap<>(word.get("senses").m());
         Map<String, AttributeValue> current = requireSense(senses, senseId);
@@ -252,11 +253,11 @@ public class WordAdminService {
 
     /** Conteúdo de um sentido, já limpo e validado. */
     private record SenseContent(String title, String explanation, String example, String grammaticalClass,
-                                String videoId, String imageKey, Integer order) {
+                                String category, String videoId, String imageKey, Integer order) {
 
         /** Campos de conteúdo: são os que o PUT substitui. */
         static final Set<String> FIELDS = Set.of("title", "explanation", "example", "grammaticalClass",
-                "youtubeVideoId", "imageKey", "order", "source");
+                "category", "youtubeVideoId", "imageKey", "order", "source");
 
         Map<String, AttributeValue> toItem(String senseId, int order, String videoId, String source) {
             Map<String, AttributeValue> sense = new HashMap<>();
@@ -265,6 +266,7 @@ public class WordAdminService {
             sense.put("explanation", AttributeValue.fromS(explanation));
             putIfPresent(sense, "example", example);
             putIfPresent(sense, "grammaticalClass", grammaticalClass);
+            putIfPresent(sense, "category", category);
             putIfPresent(sense, "youtubeVideoId", videoId);
             putIfPresent(sense, "imageKey", imageKey);
             putIfPresent(sense, "source", source);
@@ -274,13 +276,17 @@ public class WordAdminService {
     }
 
     private static SenseContent content(String rawTitle, String rawExplanation, String rawExample,
-                                        String rawGrammaticalClass, String rawVideo, String rawImageKey,
-                                        Integer order) {
+                                        String rawGrammaticalClass, String rawCategory, String rawVideo,
+                                        String rawImageKey, Integer order) {
         String title = ContributionService.clean(rawTitle);
         String explanation = ContributionService.clean(rawExplanation);
         String example = ContributionService.clean(rawExample);
         String grammaticalClass = ContributionService.clean(rawGrammaticalClass);
         ContributionService.validateSenseTexts(title, explanation, example, grammaticalClass);
+        String category = ContributionService.clean(rawCategory);
+        if (category != null && category.length() > CATEGORY_MAX) {
+            throw badRequest("A categoria deve ter até " + CATEGORY_MAX + " caracteres.");
+        }
 
         String imageKey = ContributionService.clean(rawImageKey);
         if (imageKey != null && imageKey.length() > ModerationService.IMAGE_KEY_MAX) {
@@ -295,7 +301,7 @@ public class WordAdminService {
             videoId = YoutubeIds.extract(video)
                     .orElseThrow(() -> badRequest("O vídeo deve ser um endereço do YouTube ou o id de 11 caracteres."));
         }
-        return new SenseContent(title, explanation, example, grammaticalClass, videoId, imageKey, order);
+        return new SenseContent(title, explanation, example, grammaticalClass, category, videoId, imageKey, order);
     }
 
     /** Nenhum sentido aprovado fica sem o vídeo em Libras. */

@@ -21,6 +21,7 @@ public class Sense {
     private String youtubeVideoId;
     private String imageKey;
     private String grammaticalClass;
+    private String category;
     private String source;
     private Integer order;
     private String status;
@@ -45,6 +46,10 @@ public class Sense {
 
     public String getGrammaticalClass() { return grammaticalClass; }
     public void setGrammaticalClass(String grammaticalClass) { this.grammaticalClass = grammaticalClass; }
+
+    /** Categoria temática (ex.: "Saúde e corpo"); texto livre, opcional. */
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
 
     public String getSource() { return source; }
     public void setSource(String source) { this.source = source; }

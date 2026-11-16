@@ -180,6 +180,7 @@ src/main/java/br/edu/utfpr/dicionario/
   util/                      funções sem estado (normalização, política de senha)
   runner/                    execução pela linha de comando (seed)
 seed/words.json              palavras iniciais (conteúdo provisório)
+seed/palavras-base.json      base de 25 palavras do protótipo (carregar com --seed.file=seed/palavras-base.json)
 infra/template.yaml          infraestrutura (Lambda, HTTP API, tabelas, bucket do front, CloudFront)
 ```
 
