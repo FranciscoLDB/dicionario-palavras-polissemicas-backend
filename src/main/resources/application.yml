@@ -27,5 +27,10 @@ app:
     # Cookie do refresh só trafega por HTTPS. Desligar apenas para testar com ferramentas
     # que não tratam localhost como seguro.
     cookie-secure: ${COOKIE_SECURE:true}
+  # Endereço do front, usado para montar o link de verificação de e-mail
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  email:
+    # log = escreve o link no console (desenvolvimento local)
+    provider: ${EMAIL_PROVIDER:log}
   # URL base das imagens no CloudFront (ainda não existe)
   images-base-url: ${IMAGES_BASE_URL:}

@@ -13,6 +13,9 @@ Todas as rotas ficam sob `/api`.
 | `GET /api/words?letter=b` | público | Palavras publicadas de uma letra (`limit`, `cursor`) |
 | `GET /api/words/{wordId}` | público | Palavra com os sentidos aprovados |
 | `GET /api/words/search?q=bamco` | público | Busca aproximada, até 10 resultados |
+| `POST /api/auth/register` | público | Cria uma conta `USER` não verificada e envia o link de verificação (24 h) |
+| `POST /api/auth/verify-email` | público | Confirma o e-mail com o token do link (uso único) |
+| `POST /api/auth/resend-verification` | autenticado | Reenvia o link; no máximo 3 por hora |
 | `POST /api/auth/login` | público | Login com e-mail e senha; devolve o access token (JWT, 15 min) e define o cookie de refresh (7 dias) |
 | `POST /api/auth/refresh` | cookie | Troca o cookie de refresh por um novo par de tokens (uso único) |
 | `POST /api/auth/logout` | cookie | Invalida o refresh token e apaga o cookie |
@@ -49,6 +52,7 @@ Copie `.env.example` para `.env` e preencha. O `.env` não vai para o Git.
 | `DYNAMODB_ENDPOINT` | `http://localhost:8000` para o DynamoDB Local; vazio usa a AWS |
 | `JWT_SECRET` | Segredo que assina os tokens; mínimo de 32 caracteres. A aplicação não inicia sem ele |
 | `MASTER_NAME`, `MASTER_EMAIL`, `MASTER_PASSWORD` | Só para o seed criar o usuário MASTER |
+| `FRONTEND_URL` | Opcional, padrão `http://localhost:5173`. Base do link de verificação de e-mail |
 | `COOKIE_SECURE` | Opcional, padrão `true`. Com `false` o cookie de refresh trafega por HTTP; usar só em teste local |
 
 Os comandos abaixo carregam o `.env` no Git Bash com `set -a; . ./.env; set +a`. No PowerShell, defina cada variável com `$env:NOME = "valor"`.
@@ -77,6 +81,10 @@ Sobe em `http://localhost:8080`:
 set -a; . ./.env; set +a; mvn spring-boot:run
 ```
 
+### E-mails em ambiente local
+
+Nenhum e-mail é enviado. O link de verificação aparece no log da aplicação, em uma linha com `[E-MAIL LOCAL]`. O token é a parte depois de `token=`; envie-o em `POST /api/auth/verify-email` no corpo `{"token": "..."}`.
+
 ## Deploy (AWS SAM)
 
 A partir da pasta `infra/`:
@@ -99,7 +107,7 @@ src/main/java/br/edu/utfpr/dicionario/
   Application.java           entrada na execução local
   config/                    configuração (DynamoDB, segurança, prefixo /api)
   controller/                rotas HTTP; só recebe a requisição e chama o serviço
-  service/                   regras de negócio (palavras, busca, login, JWT, seed)
+  service/                   regras de negócio (palavras, busca, login, sessão, cadastro, seed)
   repository/                acesso ao DynamoDB
   model/                     itens gravados no banco (Word, Sense, User, Token)
   dto/                       formatos de requisição e resposta da API

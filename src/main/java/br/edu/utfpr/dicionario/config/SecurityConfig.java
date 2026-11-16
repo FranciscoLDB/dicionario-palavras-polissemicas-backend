@@ -52,6 +52,8 @@ public class SecurityConfig {
                         // refresh e logout se identificam pelo cookie, não pelo access token
                         .requestMatchers(HttpMethod.POST,
                                 API_PREFIX + "/auth/login",
+                                API_PREFIX + "/auth/register",
+                                API_PREFIX + "/auth/verify-email",
                                 API_PREFIX + "/auth/refresh",
                                 API_PREFIX + "/auth/logout").permitAll()
                         .anyRequest().authenticated())

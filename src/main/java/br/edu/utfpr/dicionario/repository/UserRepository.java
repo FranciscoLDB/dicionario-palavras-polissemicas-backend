@@ -112,6 +112,27 @@ public class UserRepository {
                 .expressionAttributeValues(Map.of(":zero", AttributeValue.fromN("0"))));
     }
 
+    public void markEmailVerified(String userId) {
+        client.updateItem(r -> r
+                .tableName(users.tableName())
+                .key(Map.of("userId", AttributeValue.fromS(userId)))
+                .updateExpression("SET emailVerified = :yes")
+                .conditionExpression("attribute_exists(userId)")
+                .expressionAttributeValues(Map.of(":yes", AttributeValue.fromBool(true))));
+    }
+
+    /** Registra quantos e-mails de verificação foram reenviados na janela atual. */
+    public void setVerificationWindow(String userId, String windowStart, int sentCount) {
+        client.updateItem(r -> r
+                .tableName(users.tableName())
+                .key(Map.of("userId", AttributeValue.fromS(userId)))
+                .updateExpression("SET verificationWindowStart = :start, verificationSentCount = :count")
+                .conditionExpression("attribute_exists(userId)")
+                .expressionAttributeValues(Map.of(
+                        ":start", AttributeValue.fromS(windowStart),
+                        ":count", AttributeValue.fromN(Integer.toString(sentCount)))));
+    }
+
     /** Varre a tabela; aceitável porque só o seed usa e a tabela é pequena. */
     public boolean existsWithRole(Role role) {
         ScanEnhancedRequest request = ScanEnhancedRequest.builder()

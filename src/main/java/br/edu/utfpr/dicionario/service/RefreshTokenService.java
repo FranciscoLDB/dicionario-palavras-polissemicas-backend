@@ -3,16 +3,15 @@ package br.edu.utfpr.dicionario.service;
 import br.edu.utfpr.dicionario.model.Token;
 import br.edu.utfpr.dicionario.model.TokenType;
 import br.edu.utfpr.dicionario.repository.TokenRepository;
+import br.edu.utfpr.dicionario.util.SecureTokens;
 import br.edu.utfpr.dicionario.util.TokenHasher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Optional;
 
 /**
@@ -23,13 +22,11 @@ import java.util.Optional;
 public class RefreshTokenService {
 
     public static final Duration TTL = Duration.ofDays(7);
-    private static final int TOKEN_BYTES = 32;
 
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
 
     private final TokenRepository tokens;
     private final Clock clock;
-    private final SecureRandom random = new SecureRandom();
 
     public RefreshTokenService(TokenRepository tokens, Clock clock) {
         this.tokens = tokens;
@@ -38,9 +35,7 @@ public class RefreshTokenService {
 
     /** Cria um token para o usuário e devolve o valor que vai para o cookie. */
     public String issue(String userId) {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        random.nextBytes(bytes);
-        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String rawToken = SecureTokens.random();
 
         Instant now = clock.instant();
         Token token = new Token();

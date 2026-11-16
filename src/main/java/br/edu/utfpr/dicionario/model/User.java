@@ -16,6 +16,8 @@ public class User {
     private UserStatus status;
     private Integer failedLogins;
     private String lockedUntil;
+    private String verificationWindowStart;
+    private Integer verificationSentCount;
     private String createdAt;
     private String createdBy;
 
@@ -48,6 +50,17 @@ public class User {
 
     public String getLockedUntil() { return lockedUntil; }
     public void setLockedUntil(String lockedUntil) { this.lockedUntil = lockedUntil; }
+
+    /** Início da janela de 1 hora usada para limitar os reenvios do e-mail de verificação. */
+    public String getVerificationWindowStart() { return verificationWindowStart; }
+    public void setVerificationWindowStart(String verificationWindowStart) {
+        this.verificationWindowStart = verificationWindowStart;
+    }
+
+    public Integer getVerificationSentCount() { return verificationSentCount; }
+    public void setVerificationSentCount(Integer verificationSentCount) {
+        this.verificationSentCount = verificationSentCount;
+    }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
