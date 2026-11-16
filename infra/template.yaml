@@ -54,6 +54,9 @@ Resources:
       # A inicializacao (que le o segredo do JWT no SSM) roda na publicacao da versao:
       # o parametro precisa existir antes do deploy.
       AutoPublishAlias: live
+      # Publica versao nova tambem quando so a configuracao muda (ex.: variaveis de
+      # ambiente). Sem isto, o alias continuaria na versao antiga.
+      AutoPublishAliasAllProperties: true
       SnapStart:
         ApplyOn: PublishedVersions
       LoggingConfig:

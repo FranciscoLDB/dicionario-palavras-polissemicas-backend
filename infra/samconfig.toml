@@ -13,7 +13,7 @@ cached = true
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = false
-parameter_overrides = "Stage=dev"
+parameter_overrides = "Stage=dev EmailFrom=dicionariopolissemicoadm@gmail.com FrontendUrl=https://doudh9dqt2uk3.cloudfront.net"
 
 # Producao  ->  sam build && sam deploy --config-env prod
 [prod.global.parameters]
@@ -25,4 +25,4 @@ profile = "tcc"
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
-parameter_overrides = "Stage=prod"
+parameter_overrides = "Stage=prod EmailFrom=dicionariopolissemicoadm@gmail.com"

@@ -128,29 +128,25 @@ sam build
 ```
 
 ```powershell
-sam deploy --parameter-overrides "Stage=dev EmailFrom=SEU_EMAIL"
+sam deploy
 ```
 
-O `sam build` executa os testes. A criação da distribuição CloudFront leva alguns minutos.
+O `sam build` executa os testes. A criação da distribuição CloudFront leva alguns minutos. Os parâmetros (`Stage`, `EmailFrom`, `FrontendUrl`) ficam em `parameter_overrides` no `infra/samconfig.toml`.
 
-**Segundo deploy, para acertar os links de e-mail.** O endereço do site só existe depois do primeiro deploy. Pegue a saída `SiteUrl` e publique de novo com ela:
-
-```powershell
-sam deploy --parameter-overrides "Stage=dev EmailFrom=SEU_EMAIL FrontendUrl=https://XXXX.cloudfront.net"
-```
-
-Até isso ser feito, os links de verificação apontam para um endereço inválido de propósito.
+**Em um ambiente novo são dois deploys.** O endereço do site só existe depois do primeiro: faça o primeiro sem `FrontendUrl`, pegue a saída `SiteUrl`, acrescente `FrontendUrl=https://XXXX.cloudfront.net` ao `parameter_overrides` do ambiente e rode `sam deploy` de novo. Até isso ser feito, os links de verificação apontam para um endereço inválido de propósito.
 
 ### Depois do deploy
 
 - **Verificar:** abra a saída `HealthUrl` (`https://XXXX.cloudfront.net/api/health`).
-- **Seed:** as tabelas são criadas pelo SAM; o seed grava as palavras iniciais e o MASTER. Roda da sua máquina, com as suas credenciais (o Lambda não escreve na tabela de palavras). Defina `AWS_PROFILE=tcc`, `WORDS_TABLE=words-dev`, `USERS_TABLE=users-dev`, `TOKENS_TABLE=tokens-dev`, `JWT_SECRET_PARAMETER=/tcc-dicionario/dev/jwt-secret`, `MASTER_EMAIL` e `MASTER_PASSWORD`, **sem** `DYNAMODB_ENDPOINT`, e rode `mvn spring-boot:run "-Dspring-boot.run.profiles=seed"`.
+- **Seed:** as tabelas são criadas pelo SAM; o seed grava as palavras iniciais e o MASTER. Roda da sua máquina, com as suas credenciais (o Lambda não escreve na tabela de palavras). Defina `AWS_REGION=us-east-2`, `WORDS_TABLE=words-dev`, `USERS_TABLE=users-dev`, `TOKENS_TABLE=tokens-dev`, `JWT_SECRET_PARAMETER=/tcc-dicionario/dev/jwt-secret`, `MASTER_EMAIL` e `MASTER_PASSWORD`, **sem** `DYNAMODB_ENDPOINT` nem `JWT_SECRET`, e rode `mvn spring-boot:run "-Dspring-boot.run.profiles=seed"`.
+  - O SDK Java não lê as credenciais do `aws login` pelo `AWS_PROFILE`. Antes do seed, exporte credenciais temporárias para a sessão do PowerShell: `aws configure export-credentials --profile tcc --format powershell | Invoke-Expression`.
+  - No Git Bash, defina também `MSYS_NO_PATHCONV=1`; sem isso o nome do parâmetro (que começa com `/`) é convertido em caminho do Windows.
 - **Front:** os arquivos vão para o bucket da saída `FrontendBucketName`.
 - **Remover tudo:** `sam delete` (esvazie o bucket do front antes). O parâmetro do SSM e a identidade do SES são removidos à parte.
 
-### O que ainda não foi exercitado na AWS
+### O que já foi exercitado na AWS
 
-O template passa no `sam validate --lint` e o pacote é gerado, mas esta configuração ainda **não foi implantada**. Ficam por confirmar no primeiro deploy: as permissões da função (DynamoDB, SSM, SES), a leitura do segredo com SnapStart, o envio real pelo SES, o repasse do cookie pelo CloudFront e o seed com credenciais da AWS.
+No ambiente `dev` (16/11/2026) foram confirmados pelo CloudFront: consulta e busca de palavras, login, cookie de sessão, refresh, logout, portal de administração, a leitura do segredo no SSM com SnapStart e o seed. **Ainda não confirmado:** o cadastro com envio real pelo SES (depende da verificação do remetente).
 
 ## Estrutura
 
