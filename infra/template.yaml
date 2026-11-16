@@ -1,6 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Dicionario de Palavras Polissemicas (TCC UTFPR) - API
+Description: Dicionario de Palavras Polissemicas (TCC UTFPR) - API, banco e CloudFront
+
+# Antes do primeiro deploy (ver README, secao "Deploy"):
+#   1. criar o parametro SecureString do segredo do JWT no SSM;
+#   2. verificar o endereco remetente no SES.
 
 Parameters:
   Stage:
@@ -8,29 +12,33 @@ Parameters:
     Default: dev
     AllowedValues: [dev, prod]
     Description: Ambiente (cada um vira uma stack separada)
-  FrontendOrigin:
+  EmailFrom:
     Type: String
-    Default: http://localhost:5173
-    Description: Origem do front-end liberada no CORS
+    AllowedPattern: '[^@\s]+@[^@\s]+\.[^@\s]+'
+    ConstraintDescription: deve ser um endereco de e-mail
+    Description: Remetente dos e-mails (endereco ja verificado no SES desta regiao)
+  FrontendUrl:
+    Type: String
+    Default: ''
+    Description: >-
+      Endereco publico do site, usado nos links enviados por e-mail. Deixe vazio no
+      primeiro deploy e preencha depois com a saida SiteUrl.
 
 Conditions:
   IsProd: !Equals [!Ref Stage, prod]
+  HasFrontendUrl: !Not [!Equals [!Ref FrontendUrl, '']]
 
 Resources:
+  # ---------------------------------------------------------------- API
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       Description: !Sub API do dicionario (${Stage})
-      # Limite de requisicoes para conter abuso e custo
+      # Limite de requisicoes para conter abuso e custo.
+      # Sem CORS: o navegador fala com a API pelo CloudFront, no mesmo dominio do site.
       DefaultRouteSettings:
         ThrottlingRateLimit: 20
         ThrottlingBurstLimit: 40
-      CorsConfiguration:
-        AllowOrigins:
-          - !Ref FrontendOrigin
-        AllowMethods: [GET]
-        AllowHeaders: [Content-Type]
-        MaxAge: 600
 
   ApiFunction:
     Type: AWS::Serverless::Function
@@ -42,7 +50,9 @@ Resources:
       Architectures: [x86_64]
       MemorySize: 1024
       Timeout: 30
-      # SnapStart so funciona em versoes publicadas; o alias "live" aponta para a ultima
+      # SnapStart so funciona em versoes publicadas; o alias "live" aponta para a ultima.
+      # A inicializacao (que le o segredo do JWT no SSM) roda na publicacao da versao:
+      # o parametro precisa existir antes do deploy.
       AutoPublishAlias: live
       SnapStart:
         ApplyOn: PublishedVersions
@@ -52,21 +62,44 @@ Resources:
         Variables:
           STAGE: !Ref Stage
           WORDS_TABLE: !Ref WordsTable
+          USERS_TABLE: !Ref UsersTable
+          TOKENS_TABLE: !Ref TokensTable
+          JWT_SECRET_PARAMETER: !Sub /tcc-dicionario/${Stage}/jwt-secret
+          EMAIL_PROVIDER: ses
+          EMAIL_FROM: !Ref EmailFrom
+          FRONTEND_URL: !If [HasFrontendUrl, !Ref FrontendUrl, 'https://frontend-url-nao-configurada.invalid']
           # Compilacao JIT mais leve: inicializacao mais rapida
           JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
       Policies:
-        # Somente leitura (GetItem, Query, Scan) na tabela e nos indices.
-        # Escrita entra com a spec de contribuicoes.
+        # Palavras: somente leitura. Escrita entra com a spec de contribuicoes.
         - DynamoDBReadPolicy:
             TableName: !Ref WordsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TokensTable
+        # Le apenas o parametro do segredo do JWT. A chave padrao do SSM (aws/ssm)
+        # ja permite a decifragem para quem tem acesso ao parametro.
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub tcc-dicionario/${Stage}/jwt-secret
+        # Envia e-mail somente com o remetente configurado. O recurso e "identity/*"
+        # porque, no sandbox do SES, o destinatario verificado tambem e conferido.
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref EmailFrom
       Events:
-        # Todas as rotas vao para o Spring, que decide o que existe
+        # Todas as rotas e metodos vao para o Spring, que decide o que existe e quem pode
         Api:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
             Path: /{proxy+}
-            Method: GET
+            Method: ANY
 
   ApiLogGroup:
     Type: AWS::Logs::LogGroup
@@ -74,8 +107,11 @@ Resources:
       LogGroupName: !Sub /aws/lambda/tcc-dicionario-api-${Stage}
       RetentionInDays: 7
 
-  # Palavras + sentidos. Ver docs/DATA_MODEL.md.
-  # O WordsTableInitializer (codigo Java) espelha esta definicao para o DynamoDB Local.
+  # ---------------------------------------------------------------- Banco
+  # Ver docs/DATA_MODEL.md. O TablesInitializer (codigo Java) espelha estas
+  # definicoes para o DynamoDB Local.
+
+  # Palavras + sentidos
   WordsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -110,13 +146,138 @@ Resources:
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: !If [IsProd, true, false]
 
+  # Contas. Guarda tambem os itens de reserva de e-mail (chave "EMAIL#<e-mail>").
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub users-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: userId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: userId, KeyType: HASH }
+      DeletionProtectionEnabled: !If [IsProd, true, false]
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [IsProd, true, false]
+
+  # Refresh tokens e links de verificacao (so o SHA-256). Sao descartaveis:
+  # o TTL apaga os vencidos e nao ha backup.
+  TokensTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub tokens-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: tokenHash, AttributeType: S }
+        - { AttributeName: userId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: tokenHash, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        # Para revogar todas as sessoes de um usuario
+        - IndexName: user-index
+          KeySchema:
+            - { AttributeName: userId, KeyType: HASH }
+          Projection:
+            ProjectionType: KEYS_ONLY
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  # ---------------------------------------------------------------- Site
+  # Um unico dominio para o front e a API: o cookie de sessao e SameSite=Strict
+  # e so e enviado se os dois estiverem no mesmo site (ver specs/autenticacao.md).
+
+  # Arquivos do front-end. Sem acesso publico: so o CloudFront le.
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: LeituraSomentePeloCloudFrontDesteProjeto
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${FrontendBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
+
+  FrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub tcc-dicionario-front-${Stage}
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub Dicionario de Palavras Polissemicas (${Stage})
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        # Inclui os pontos de presenca da America do Sul (publico no Brasil)
+        PriceClass: PriceClass_All
+        Origins:
+          - Id: frontend
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+          - Id: api
+            DomainName: !Sub ${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        # Padrao: arquivos do front, com cache
+        DefaultCacheBehavior:
+          TargetOriginId: frontend
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+        CacheBehaviors:
+          # /api/*: repassa tudo para a API, sem cache (respostas dependem de quem pede)
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            # Repassa cookies, cabecalhos e query string, menos o Host (exigencia do API Gateway)
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+
 Outputs:
-  ApiUrl:
-    Description: URL base da API
-    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  SiteUrl:
+    Description: Endereco publico (front e API). Usar como FrontendUrl no deploy seguinte.
+    Value: !Sub https://${SiteDistribution.DomainName}
   HealthUrl:
-    Description: Endpoint de verificacao
-    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/health
+    Description: Verificacao da API pelo CloudFront
+    Value: !Sub https://${SiteDistribution.DomainName}/api/health
+  ApiDirectUrl:
+    Description: API sem passar pelo CloudFront (so para diagnostico)
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  FrontendBucketName:
+    Description: Bucket onde vao os arquivos do front
+    Value: !Ref FrontendBucket
   WordsTableName:
-    Description: Tabela de palavras (usar no seed)
     Value: !Ref WordsTable
+  UsersTableName:
+    Value: !Ref UsersTable
+  TokensTableName:
+    Value: !Ref TokensTable

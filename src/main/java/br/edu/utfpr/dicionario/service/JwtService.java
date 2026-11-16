@@ -7,7 +7,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -32,10 +32,15 @@ public class JwtService {
     private final SecretKey key;
     private final Clock clock;
 
-    public JwtService(@Value("${app.jwt.secret}") String secret, Clock clock) {
+    @Autowired
+    public JwtService(JwtSecretSource secretSource, Clock clock) {
+        this(secretSource.get(), clock);
+    }
+
+    public JwtService(String secret, Clock clock) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < MIN_SECRET_BYTES) {
-            throw new IllegalStateException("Segredo do JWT ausente ou curto: defina JWT_SECRET com pelo menos "
+            throw new IllegalStateException("Segredo do JWT ausente ou curto: são necessários pelo menos "
                     + MIN_SECRET_BYTES + " caracteres.");
         }
         this.key = Keys.hmacShaKeyFor(bytes);

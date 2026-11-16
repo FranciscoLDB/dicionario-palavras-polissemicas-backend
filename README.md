@@ -59,6 +59,8 @@ Copie `.env.example` para `.env` e preencha. O `.env` não vai para o Git.
 | `JWT_SECRET` | Segredo que assina os tokens; mínimo de 32 caracteres. A aplicação não inicia sem ele |
 | `MASTER_NAME`, `MASTER_EMAIL`, `MASTER_PASSWORD` | Só para o seed criar o usuário MASTER |
 | `FRONTEND_URL` | Opcional, padrão `http://localhost:5173`. Base do link de verificação de e-mail |
+| `EMAIL_PROVIDER`, `EMAIL_FROM` | Opcionais. Padrão `log` (link no console). Na AWS o template define `ses` e o remetente |
+| `JWT_SECRET_PARAMETER` | Só na AWS: nome do parâmetro do SSM com o segredo, usado quando `JWT_SECRET` está vazio |
 | `COOKIE_SECURE` | Opcional, padrão `true`. Com `false` o cookie de refresh trafega por HTTP; usar só em teste local |
 
 Os comandos abaixo carregam o `.env` no Git Bash com `set -a; . ./.env; set +a`. No PowerShell, defina cada variável com `$env:NOME = "valor"`.
@@ -93,17 +95,62 @@ Nenhum e-mail é enviado. O link de verificação aparece no log da aplicação,
 
 ## Deploy (AWS SAM)
 
-A partir da pasta `infra/`:
+> Teste sempre localmente antes. O deploy cria recursos na conta AWS.
 
-```bash
-sam build
-sam deploy                      # ambiente dev (stack tcc-dicionario-dev)
-sam deploy --config-env prod    # ambiente prod, pede confirmação
+O template (`infra/template.yaml`) cria: a função Lambda, a HTTP API, as tabelas `words`, `users` e `tokens`, o bucket do front e uma distribuição CloudFront que serve o front e encaminha `/api/*` para a API. Região e perfil da CLI ficam em `infra/samconfig.toml`.
+
+Os comandos abaixo são para o ambiente `dev`, no PowerShell. Para `prod`, troque `dev` por `prod` e acrescente `--config-env prod` no `sam deploy`.
+
+### Uma vez por ambiente, antes do primeiro deploy
+
+**1. Segredo do JWT no SSM Parameter Store.** O valor é gerado na hora e não aparece na tela:
+
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); aws ssm put-parameter --name /tcc-dicionario/dev/jwt-secret --type SecureString --value ([Convert]::ToBase64String($b)) --profile tcc --region us-east-2
 ```
 
-O `sam build` executa os testes. A região e o perfil da CLI estão em `infra/samconfig.toml`.
+Sem esse parâmetro o deploy falha: a função lê o segredo ao iniciar, e com SnapStart a inicialização acontece durante o deploy.
 
-> O template ainda não inclui a autenticação (tabelas `users` e `tokens`, permissões de escrita, segredo do JWT). Até isso entrar, um deploy sobe uma função que não inicia.
+**2. Remetente no SES.** Verifique o endereço que vai enviar os e-mails e clique no link que a AWS manda para ele:
+
+```powershell
+aws sesv2 create-email-identity --email-identity SEU_EMAIL --profile tcc --region us-east-2
+```
+
+Enquanto a conta estiver no *sandbox* do SES, só endereços verificados **recebem** e-mail. Para cadastrar outras pessoas, verifique também o endereço delas ou peça acesso de produção ao SES.
+
+### Deploy
+
+A partir da pasta `infra/`:
+
+```powershell
+sam build
+```
+
+```powershell
+sam deploy --parameter-overrides "Stage=dev EmailFrom=SEU_EMAIL"
+```
+
+O `sam build` executa os testes. A criação da distribuição CloudFront leva alguns minutos.
+
+**Segundo deploy, para acertar os links de e-mail.** O endereço do site só existe depois do primeiro deploy. Pegue a saída `SiteUrl` e publique de novo com ela:
+
+```powershell
+sam deploy --parameter-overrides "Stage=dev EmailFrom=SEU_EMAIL FrontendUrl=https://XXXX.cloudfront.net"
+```
+
+Até isso ser feito, os links de verificação apontam para um endereço inválido de propósito.
+
+### Depois do deploy
+
+- **Verificar:** abra a saída `HealthUrl` (`https://XXXX.cloudfront.net/api/health`).
+- **Seed:** as tabelas são criadas pelo SAM; o seed grava as palavras iniciais e o MASTER. Roda da sua máquina, com as suas credenciais (o Lambda não escreve na tabela de palavras). Defina `AWS_PROFILE=tcc`, `WORDS_TABLE=words-dev`, `USERS_TABLE=users-dev`, `TOKENS_TABLE=tokens-dev`, `JWT_SECRET_PARAMETER=/tcc-dicionario/dev/jwt-secret`, `MASTER_EMAIL` e `MASTER_PASSWORD`, **sem** `DYNAMODB_ENDPOINT`, e rode `mvn spring-boot:run "-Dspring-boot.run.profiles=seed"`.
+- **Front:** os arquivos vão para o bucket da saída `FrontendBucketName`.
+- **Remover tudo:** `sam delete` (esvazie o bucket do front antes). O parâmetro do SSM e a identidade do SES são removidos à parte.
+
+### O que ainda não foi exercitado na AWS
+
+O template passa no `sam validate --lint` e o pacote é gerado, mas esta configuração ainda **não foi implantada**. Ficam por confirmar no primeiro deploy: as permissões da função (DynamoDB, SSM, SES), a leitura do segredo com SnapStart, o envio real pelo SES, o repasse do cookie pelo CloudFront e o seed com credenciais da AWS.
 
 ## Estrutura
 
@@ -121,7 +168,7 @@ src/main/java/br/edu/utfpr/dicionario/
   util/                      funções sem estado (normalização, política de senha)
   runner/                    execução pela linha de comando (seed)
 seed/words.json              palavras iniciais (conteúdo provisório)
-infra/template.yaml          infraestrutura (Lambda, HTTP API, tabela words)
+infra/template.yaml          infraestrutura (Lambda, HTTP API, tabelas, bucket do front, CloudFront)
 ```
 
 O conteúdo de `seed/words.json` é provisório: os textos foram gerados para o desenvolvimento, as imagens são de marcação e o vídeo é um genérico do YouTube, não em Libras.

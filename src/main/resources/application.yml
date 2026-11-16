@@ -23,6 +23,8 @@ app:
   jwt:
     # Obrigatório, no mínimo 32 caracteres. Nunca versionar o valor real.
     secret: ${JWT_SECRET:}
+    # Na AWS: nome do parâmetro SecureString do SSM que guarda o segredo
+    secret-parameter: ${JWT_SECRET_PARAMETER:}
   auth:
     # Cookie do refresh só trafega por HTTPS. Desligar apenas para testar com ferramentas
     # que não tratam localhost como seguro.
@@ -30,7 +32,9 @@ app:
   # Endereço do front, usado para montar o link de verificação de e-mail
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   email:
-    # log = escreve o link no console (desenvolvimento local)
+    # log = escreve o link no console (desenvolvimento local); ses = envia pelo Amazon SES
     provider: ${EMAIL_PROVIDER:log}
+    # Remetente, obrigatório com ses (endereço verificado no SES)
+    from: ${EMAIL_FROM:}
   # URL base das imagens no CloudFront (ainda não existe)
   images-base-url: ${IMAGES_BASE_URL:}
