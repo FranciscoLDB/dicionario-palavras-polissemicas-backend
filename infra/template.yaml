@@ -15,9 +15,10 @@ Parameters:
   EmailProvider:
     Type: String
     Default: ses
-    AllowedValues: [resend, ses]
+    AllowedValues: [smtp, resend, ses]
     Description: >-
-      Servico de envio de e-mail. resend le a chave do parametro SecureString
+      Servico de envio de e-mail. smtp usa o Gmail do projeto com a senha de app do
+      parametro SecureString /tcc-dicionario/<Stage>/gmail-app-password. resend le a chave do parametro SecureString
       /tcc-dicionario/<Stage>/resend-api-key, que precisa existir antes do deploy.
   EmailFrom:
     Type: String
@@ -38,6 +39,7 @@ Conditions:
   IsProd: !Equals [!Ref Stage, prod]
   HasFrontendUrl: !Not [!Equals [!Ref FrontendUrl, '']]
   UsesResend: !Equals [!Ref EmailProvider, resend]
+  UsesSmtp: !Equals [!Ref EmailProvider, smtp]
 
 Resources:
   # ---------------------------------------------------------------- API
@@ -82,6 +84,7 @@ Resources:
           EMAIL_PROVIDER: !Ref EmailProvider
           EMAIL_FROM: !Ref EmailFrom
           RESEND_API_KEY_PARAMETER: !If [UsesResend, !Sub '/tcc-dicionario/${Stage}/resend-api-key', '']
+          SMTP_PASSWORD_PARAMETER: !If [UsesSmtp, !Sub '/tcc-dicionario/${Stage}/gmail-app-password', '']
           FRONTEND_URL: !If [HasFrontendUrl, !Ref FrontendUrl, 'https://frontend-url-nao-configurada.invalid']
           # Compilacao JIT mais leve: inicializacao mais rapida
           JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
@@ -101,6 +104,9 @@ Resources:
         # Chave da API do Resend (so leitura deste parametro)
         - SSMParameterReadPolicy:
             ParameterName: !Sub tcc-dicionario/${Stage}/resend-api-key
+        # Senha de app do Gmail usada no envio por SMTP (so leitura deste parametro)
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub tcc-dicionario/${Stage}/gmail-app-password
         # Envia e-mail somente com o remetente configurado. O recurso e "identity/*"
         # porque, no sandbox do SES, o destinatario verificado tambem e conferido.
         - Version: '2012-10-17'

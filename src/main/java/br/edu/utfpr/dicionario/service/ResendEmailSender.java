@@ -5,9 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
-import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.ssm.SsmClient;
 
 import java.io.IOException;
 import java.net.URI;
@@ -51,7 +48,7 @@ public class ResendEmailSender extends TemplatedEmailSender {
                              @Value("${app.email.resend.api-key-parameter:}") String apiKeyParameter,
                              @Value("${app.aws.region}") String region) {
         this(HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), objectMapper, URI.create(DEFAULT_ENDPOINT),
-                resolveApiKey(apiKey, apiKeyParameter, region), from);
+                ParameterStore.secret(apiKey, apiKeyParameter, region), from);
     }
 
     ResendEmailSender(HttpClient http, ObjectMapper objectMapper, URI endpoint, String apiKey, String from) {
@@ -67,18 +64,6 @@ public class ResendEmailSender extends TemplatedEmailSender {
         this.endpoint = endpoint;
         this.apiKey = apiKey;
         this.from = from;
-    }
-
-    private static String resolveApiKey(String apiKey, String parameterName, String region) {
-        if (!apiKey.isBlank() || parameterName.isBlank()) {
-            return apiKey;
-        }
-        try (SsmClient ssm = SsmClient.builder()
-                .region(Region.of(region))
-                .httpClient(UrlConnectionHttpClient.create())
-                .build()) {
-            return ssm.getParameter(r -> r.name(parameterName).withDecryption(true)).parameter().value();
-        }
     }
 
     @Override

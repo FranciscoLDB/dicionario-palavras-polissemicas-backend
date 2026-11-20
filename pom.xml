@@ -128,6 +128,12 @@
             <artifactId>url-connection-client</artifactId>
         </dependency>
 
+        <!-- Envio de e-mail por SMTP (Gmail do projeto, com senha de app) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Similaridade de texto para a busca aproximada -->
         <dependency>
             <groupId>org.apache.commons</groupId>

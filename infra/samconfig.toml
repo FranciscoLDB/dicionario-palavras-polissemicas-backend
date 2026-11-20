@@ -13,7 +13,7 @@ cached = true
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = false
-parameter_overrides = "Stage=dev EmailProvider=resend EmailFrom=onboarding@resend.dev FrontendUrl=https://doudh9dqt2uk3.cloudfront.net"
+parameter_overrides = "Stage=dev EmailProvider=smtp EmailFrom=dicionariopolissemicoadm@gmail.com FrontendUrl=https://doudh9dqt2uk3.cloudfront.net"
 
 # Producao  ->  sam build && sam deploy --config-env prod
 [prod.global.parameters]
