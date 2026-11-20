@@ -227,6 +227,45 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  # O front e um site estatico do Next.js (pasta out/). Esta funcao escolhe o
+  # arquivo de cada endereco: /entrar -> /entrar/index.html, e qualquer
+  # /palavras/<slug>/ usa a pagina unica /palavras/_/ (a palavra e carregada no
+  # navegador). Roda so no comportamento padrao; /api/* nao passa por aqui.
+  # CloudFront Functions (nao Lambda@Edge): 2 milhoes de execucoes/mes gratis.
+  SiteRoutesFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub tcc-dicionario-rotas-${Stage}
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Rotas do site estatico do front
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+            var request = event.request;
+            var uri = request.uri;
+            // Toda palavra usa a mesma pagina: /palavras/<slug>/... -> /palavras/_/...
+            // (slugs so tem letras e hifen; nomes com ponto sao arquivos da lista).
+            var palavra = uri.match(/^\/palavras\/([^\/.]+)(\/.*)?$/);
+            if (palavra && palavra[1] !== '_') {
+                uri = '/palavras/_' + (palavra[2] || '/');
+            }
+            // Pre-carregamento do Next: pede "__next.a.b.__PAGE__.txt", mas o build
+            // grava "__next.a/b/__PAGE__.txt".
+            var segmento = uri.match(/^(.*\/__next)\.([^\/]+)\.(__PAGE__\.txt)$/);
+            if (segmento) {
+                uri = segmento[1] + '.' + segmento[2].split('.').join('/') + '/' + segmento[3];
+            }
+            // Paginas: /entrar e /entrar/ -> /entrar/index.html
+            if (uri.charAt(uri.length - 1) === '/') {
+                uri += 'index.html';
+            } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
+                uri += '/index.html';
+            }
+            request.uri = uri;
+            return request;
+        }
+
   SiteDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -255,6 +294,9 @@ Resources:
           AllowedMethods: [GET, HEAD]
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SiteRoutesFunction.FunctionARN
         CacheBehaviors:
           # /api/*: repassa tudo para a API, sem cache (respostas dependem de quem pede)
           - PathPattern: /api/*
