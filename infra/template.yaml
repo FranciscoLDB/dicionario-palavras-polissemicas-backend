@@ -12,11 +12,21 @@ Parameters:
     Default: dev
     AllowedValues: [dev, prod]
     Description: Ambiente (cada um vira uma stack separada)
+  EmailProvider:
+    Type: String
+    Default: ses
+    AllowedValues: [resend, ses]
+    Description: >-
+      Servico de envio de e-mail. resend le a chave do parametro SecureString
+      /tcc-dicionario/<Stage>/resend-api-key, que precisa existir antes do deploy.
   EmailFrom:
     Type: String
     AllowedPattern: '[^@\s]+@[^@\s]+\.[^@\s]+'
     ConstraintDescription: deve ser um endereco de e-mail
-    Description: Remetente dos e-mails (endereco ja verificado no SES desta regiao)
+    Description: >-
+      Remetente dos e-mails. Com resend, um endereco de dominio verificado no Resend
+      (sem dominio, onboarding@resend.dev, que so entrega para o dono da conta).
+      Com ses, um endereco verificado no SES desta regiao.
   FrontendUrl:
     Type: String
     Default: ''
@@ -27,6 +37,7 @@ Parameters:
 Conditions:
   IsProd: !Equals [!Ref Stage, prod]
   HasFrontendUrl: !Not [!Equals [!Ref FrontendUrl, '']]
+  UsesResend: !Equals [!Ref EmailProvider, resend]
 
 Resources:
   # ---------------------------------------------------------------- API
@@ -68,8 +79,9 @@ Resources:
           USERS_TABLE: !Ref UsersTable
           TOKENS_TABLE: !Ref TokensTable
           JWT_SECRET_PARAMETER: !Sub /tcc-dicionario/${Stage}/jwt-secret
-          EMAIL_PROVIDER: ses
+          EMAIL_PROVIDER: !Ref EmailProvider
           EMAIL_FROM: !Ref EmailFrom
+          RESEND_API_KEY_PARAMETER: !If [UsesResend, !Sub '/tcc-dicionario/${Stage}/resend-api-key', '']
           FRONTEND_URL: !If [HasFrontendUrl, !Ref FrontendUrl, 'https://frontend-url-nao-configurada.invalid']
           # Compilacao JIT mais leve: inicializacao mais rapida
           JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
@@ -86,6 +98,9 @@ Resources:
         # ja permite a decifragem para quem tem acesso ao parametro.
         - SSMParameterReadPolicy:
             ParameterName: !Sub tcc-dicionario/${Stage}/jwt-secret
+        # Chave da API do Resend (so leitura deste parametro)
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub tcc-dicionario/${Stage}/resend-api-key
         # Envia e-mail somente com o remetente configurado. O recurso e "identity/*"
         # porque, no sandbox do SES, o destinatario verificado tambem e conferido.
         - Version: '2012-10-17'

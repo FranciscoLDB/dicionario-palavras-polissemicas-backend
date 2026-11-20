@@ -32,9 +32,14 @@ app:
   # Endereço do front, usado para montar o link de verificação de e-mail
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   email:
-    # log = escreve o link no console (desenvolvimento local); ses = envia pelo Amazon SES
+    # log = escreve o link no console (desenvolvimento local); resend = envia pelo Resend;
+    # ses = envia pelo Amazon SES
     provider: ${EMAIL_PROVIDER:log}
-    # Remetente, obrigatório com ses (endereço verificado no SES)
+    # Remetente, obrigatório com resend (domínio verificado no Resend) e ses (endereço verificado no SES)
     from: ${EMAIL_FROM:}
+    resend:
+      # Local: a chave em RESEND_API_KEY. AWS: nome do parâmetro SecureString do SSM.
+      api-key: ${RESEND_API_KEY:}
+      api-key-parameter: ${RESEND_API_KEY_PARAMETER:}
   # URL base das imagens no CloudFront (ainda não existe)
   images-base-url: ${IMAGES_BASE_URL:}
