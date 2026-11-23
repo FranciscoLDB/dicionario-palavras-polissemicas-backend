@@ -4,6 +4,8 @@ import br.edu.utfpr.dicionario.dto.ContributionRequest;
 import br.edu.utfpr.dicionario.dto.ContributionResponse;
 import br.edu.utfpr.dicionario.dto.MyContributionItem;
 import br.edu.utfpr.dicionario.dto.MyContributionsResponse;
+import br.edu.utfpr.dicionario.dto.UploadRequest;
+import br.edu.utfpr.dicionario.dto.UploadResponse;
 import br.edu.utfpr.dicionario.model.ContributionMode;
 import br.edu.utfpr.dicionario.model.ContributionRef;
 import br.edu.utfpr.dicionario.model.ContributionType;
@@ -45,6 +47,9 @@ public class ContributionService {
     static final int GRAMMATICAL_CLASS_MAX = 30;
 
     static final String SOURCE_COLLABORATOR = "COLABORADOR";
+    static final int CONSENT_VERSION_MAX = 30;
+    /** Versão do termo de autorização de imagem quando o front não informa outra. */
+    static final String DEFAULT_CONSENT_VERSION = "v1";
     private static final Set<String> OPEN_STATUSES = Set.of(Sense.STATUS_PENDING, Sense.STATUS_IN_RECORDING);
     /** Tentativas para o caso de outra escrita mexer na mesma palavra ao mesmo tempo. */
     private static final int MAX_ATTEMPTS = 5;
@@ -54,14 +59,28 @@ public class ContributionService {
     private final ContributionRepository contributions;
     private final UserRepository users;
     private final EmailSender emailSender;
+    private final ContributionFiles files;
     private final Clock clock;
 
     public ContributionService(ContributionRepository contributions, UserRepository users,
-                               EmailSender emailSender, Clock clock) {
+                               EmailSender emailSender, ContributionFiles files, Clock clock) {
         this.contributions = contributions;
         this.users = users;
         this.emailSender = emailSender;
+        this.files = files;
         this.clock = clock;
+    }
+
+    // ---------- Preparar envio de vídeo (RF-CONT-02) ----------
+
+    /** Endereço de envio do vídeo, só para quem pode sugerir (conta ativa e e-mail verificado). */
+    public UploadResponse prepareUpload(String userId, UploadRequest request) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida."));
+        if (!isAllowed(user)) {
+            throw notAllowed();
+        }
+        return files.prepareUpload(userId, request.kind(), request.contentType(), request.sizeBytes());
     }
 
     // ---------- Sugerir (RF-CONT-01) ----------
@@ -72,7 +91,7 @@ public class ContributionService {
         String explanation = clean(request.explanation());
         String example = clean(request.example());
         String grammaticalClass = clean(request.grammaticalClass());
-        validate(term, title, explanation, example, grammaticalClass, request.mode());
+        validate(term, title, explanation, example, grammaticalClass, request);
 
         // Lido do banco, e não do token: bloqueio e verificação valem na hora.
         User user = users.findById(userId)
@@ -94,47 +113,83 @@ public class ContributionService {
                 "senseId", AttributeValue.fromS(senseId),
                 "submittedAt", AttributeValue.fromS(now));
 
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            Optional<Map<String, AttributeValue>> existing = contributions.findWord(wordId);
-            // Sem sentido publicado, para o público a palavra ainda não existe.
-            ContributionType type = existing.map(w -> number(w, "publishedCount") > 0).orElse(false)
-                    ? ContributionType.NEW_SENSE : ContributionType.NEW_WORD;
-            int order = existing.map(ContributionService::maxOrder).orElse(0) + 1;
-            Map<String, AttributeValue> sense = senseItem(senseId, title, explanation, example, grammaticalClass,
-                    order, user, now, type, request.mode());
-
-            Outcome outcome = existing.isPresent()
-                    ? contributions.addSense(wordId, senseId, sense, now, userId, ref)
-                    : contributions.createWordWithSense(
-                            wordItem(wordId, term, normalizedTerm, senseId, sense, now), userId, ref);
-
-            switch (outcome) {
-                case OK -> {
-                    log.info("Contribuição recebida (userId={}, wordId={}, senseId={}, type={})",
-                            userId, wordId, senseId, type);
-                    notifyReceived(user, existing.map(w -> text(w, "term")).orElse(term), title);
-                    return new ContributionResponse(wordId, senseId, type, Sense.STATUS_PENDING);
-                }
-                case USER_NOT_ALLOWED -> throw notAllowed();
-                // WORD_EXISTS, WORD_MISSING e CONFLICT: o estado mudou entre a leitura e a
-                // escrita; a próxima volta relê a palavra e escolhe o caminho certo.
-                default -> pause(attempt);
-            }
+        // Vídeo: conferido e copiado para o lugar definitivo antes de gravar a sugestão,
+        // para o sentido nunca apontar para um arquivo que não existe.
+        Video video = null;
+        if (request.mode() == ContributionMode.VIDEO_UPLOAD) {
+            String extension = files.checkIncoming(userId, request.videoKey());
+            String finalKey = files.contributionKey(wordId, senseId, extension);
+            files.moveToContribution(request.videoKey(), finalKey);
+            String version = clean(request.consentVersion());
+            video = new Video(request.videoKey(), finalKey, version == null ? DEFAULT_CONSENT_VERSION : version);
         }
-        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                "Não foi possível registrar a sugestão agora. Tente de novo.");
+
+        try {
+            for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                Optional<Map<String, AttributeValue>> existing = contributions.findWord(wordId);
+                // Sem sentido publicado, para o público a palavra ainda não existe.
+                ContributionType type = existing.map(w -> number(w, "publishedCount") > 0).orElse(false)
+                        ? ContributionType.NEW_SENSE : ContributionType.NEW_WORD;
+                int order = existing.map(ContributionService::maxOrder).orElse(0) + 1;
+                Map<String, AttributeValue> sense = senseItem(senseId, title, explanation, example, grammaticalClass,
+                        order, user, now, type, request.mode(), video);
+
+                Outcome outcome = existing.isPresent()
+                        ? contributions.addSense(wordId, senseId, sense, now, userId, ref)
+                        : contributions.createWordWithSense(
+                                wordItem(wordId, term, normalizedTerm, senseId, sense, now), userId, ref);
+
+                switch (outcome) {
+                    case OK -> {
+                        log.info("Contribuição recebida (userId={}, wordId={}, senseId={}, type={}, mode={})",
+                                userId, wordId, senseId, type, request.mode());
+                        if (video != null) {
+                            // A cópia definitiva já está gravada; o original sairia em 1 dia de qualquer forma.
+                            files.deleteQuietly(video.incomingKey());
+                        }
+                        notifyReceived(user, existing.map(w -> text(w, "term")).orElse(term), title);
+                        return new ContributionResponse(wordId, senseId, type, Sense.STATUS_PENDING);
+                    }
+                    case USER_NOT_ALLOWED -> throw notAllowed();
+                    // WORD_EXISTS, WORD_MISSING e CONFLICT: o estado mudou entre a leitura e a
+                    // escrita; a próxima volta relê a palavra e escolhe o caminho certo.
+                    default -> pause(attempt);
+                }
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Não foi possível registrar a sugestão agora. Tente de novo.");
+        } catch (RuntimeException e) {
+            // Sugestão não gravada: a cópia definitiva não pertence a nenhum sentido.
+            if (video != null) {
+                files.deleteQuietly(video.finalKey());
+            }
+            throw e;
+        }
+    }
+
+    /** Vídeo de uma sugestão: onde o navegador enviou, onde ficou guardado e o termo aceito. */
+    private record Video(String incomingKey, String finalKey, String consentVersion) {
     }
 
     private void validate(String term, String title, String explanation, String example,
-                          String grammaticalClass, ContributionMode mode) {
+                          String grammaticalClass, ContributionRequest request) {
+        ContributionMode mode = request.mode();
         validateTerm(term);
         validateSenseTexts(title, explanation, example, grammaticalClass);
         if (mode == null) {
             throw badRequest("Informe o modo: RECORDING_REQUEST ou VIDEO_UPLOAD.");
         }
         if (mode == ContributionMode.VIDEO_UPLOAD) {
-            // Fase 4 de specs/contribuicoes.md.
-            throw badRequest("O envio de vídeo ainda não está disponível. Use o modo RECORDING_REQUEST.");
+            if (request.videoKey() == null || request.videoKey().isBlank()) {
+                throw badRequest("Envie o vídeo antes de enviar a sugestão.");
+            }
+            if (!Boolean.TRUE.equals(request.consentAccepted())) {
+                throw badRequest("Para enviar o vídeo, aceite o termo de autorização de uso de imagem.");
+            }
+            String version = clean(request.consentVersion());
+            if (version != null && version.length() > CONSENT_VERSION_MAX) {
+                throw badRequest("Versão do termo inválida.");
+            }
         }
     }
 
@@ -191,7 +246,7 @@ public class ContributionService {
 
     private Map<String, AttributeValue> senseItem(String senseId, String title, String explanation, String example,
                                                   String grammaticalClass, int order, User user, String now,
-                                                  ContributionType type, ContributionMode mode) {
+                                                  ContributionType type, ContributionMode mode, Video video) {
         Map<String, AttributeValue> contribution = new HashMap<>();
         contribution.put("submittedBy", AttributeValue.fromS(user.getUserId()));
         contribution.put("submittedAt", AttributeValue.fromS(now));
@@ -199,6 +254,12 @@ public class ContributionService {
         contribution.put("mode", AttributeValue.fromS(mode.name()));
         // Cópia do e-mail no momento do envio: é para onde vão os avisos desta contribuição.
         contribution.put("contactEmail", AttributeValue.fromS(user.getEmail()));
+        if (video != null) {
+            contribution.put("videoKey", AttributeValue.fromS(video.finalKey()));
+            // Registro do aceite do termo de autorização de imagem (fica mesmo depois de o vídeo sair).
+            contribution.put("consentAcceptedAt", AttributeValue.fromS(now));
+            contribution.put("consentVersion", AttributeValue.fromS(video.consentVersion()));
+        }
 
         Map<String, AttributeValue> sense = new HashMap<>();
         sense.put("senseId", AttributeValue.fromS(senseId));

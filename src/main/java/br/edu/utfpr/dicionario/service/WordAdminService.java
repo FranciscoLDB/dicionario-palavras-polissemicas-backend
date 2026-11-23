@@ -42,11 +42,14 @@ public class WordAdminService {
 
     private final ContributionRepository words;
     private final ModerationService moderation;
+    private final ContributionFiles files;
     private final Clock clock;
 
-    public WordAdminService(ContributionRepository words, ModerationService moderation, Clock clock) {
+    public WordAdminService(ContributionRepository words, ModerationService moderation, ContributionFiles files,
+                            Clock clock) {
         this.words = words;
         this.moderation = moderation;
+        this.files = files;
         this.clock = clock;
     }
 
@@ -125,6 +128,8 @@ public class WordAdminService {
             throw changed();
         }
         log.info("Cadastro direto: palavra removida (wordId={}, por={})", text(word, "wordId"), actor.getUserId());
+        // Vídeos ainda guardados de sugestões desta palavra (sentidos que não chegaram a ser decididos).
+        word.get("senses").m().values().forEach(s -> files.deleteQuietly(ModerationService.videoKey(s.m())));
     }
 
     // ---------- Sentido ----------
@@ -203,7 +208,7 @@ public class WordAdminService {
         long version = requireVersion(versionParam);
         Map<String, AttributeValue> word = loadAtVersion(wordId, version);
         Map<String, AttributeValue> senses = new HashMap<>(word.get("senses").m());
-        requireSense(senses, senseId);
+        String videoKey = ModerationService.videoKey(requireSense(senses, senseId));
         senses.remove(senseId);
 
         boolean removeWord = senses.isEmpty();
@@ -220,6 +225,7 @@ public class WordAdminService {
         }
         log.info("Cadastro direto: sentido removido (wordId={}, senseId={}, palavraRemovida={}, por={})",
                 text(word, "wordId"), senseId, removeWord, actor.getUserId());
+        files.deleteQuietly(videoKey);
     }
 
     // ---------- Gravação ----------

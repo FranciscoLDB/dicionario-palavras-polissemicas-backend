@@ -78,6 +78,7 @@ Resources:
         Variables:
           STAGE: !Ref Stage
           WORDS_TABLE: !Ref WordsTable
+          UPLOADS_BUCKET: !Ref UploadsBucket
           USERS_TABLE: !Ref UsersTable
           TOKENS_TABLE: !Ref TokensTable
           JWT_SECRET_PARAMETER: !Sub /tcc-dicionario/${Stage}/jwt-secret
@@ -97,6 +98,17 @@ Resources:
             TableName: !Ref UsersTable
         - DynamoDBCrudPolicy:
             TableName: !Ref TokensTable
+        # Videos enviados pelos colaboradores: assinar envio e visualizacao,
+        # conferir, copiar e apagar objetos. So neste bucket.
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+              Resource: !Sub ${UploadsBucket.Arn}/*
+            # ListBucket faz um objeto ausente responder 404 (e nao 403) no HeadObject
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt UploadsBucket.Arn
         # Le apenas o parametro do segredo do JWT. A chave padrao do SSM (aws/ssm)
         # ja permite a decifragem para quem tem acesso ao parametro.
         - SSMParameterReadPolicy:
@@ -207,6 +219,67 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expiresAt
         Enabled: true
+
+  # ---------------------------------------------------------------- Envios
+  # Videos enviados pelos colaboradores (specs/contribuicoes.md, RF-INF-01).
+  # Privado: o navegador envia por endereco assinado (PUT, 5 min) e o moderador
+  # assiste por endereco assinado (GET, 5 min). O video sai do bucket depois da
+  # decisao da moderacao; o que ficar em incoming/ (envio abandonado) sai em 1 dia.
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: apagar-envios-abandonados
+            Status: Enabled
+            Prefix: incoming/
+            ExpirationInDays: 1
+          - Id: limpar-envios-incompletos
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      # O navegador envia direto ao bucket (outro dominio): CORS so para o site
+      # (e para o front local em dev).
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT, GET]
+            AllowedOrigins: !If
+              - IsProd
+              - [!If [HasFrontendUrl, !Ref FrontendUrl, !Sub 'https://${SiteDistribution.DomainName}']]
+              - [!If [HasFrontendUrl, !Ref FrontendUrl, !Sub 'https://${SiteDistribution.DomainName}'], 'http://localhost:3000']
+            AllowedHeaders: [content-type]
+            MaxAge: 3000
+
+  # Recusa qualquer acesso sem HTTPS ao bucket de envios.
+  UploadsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref UploadsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: SomenteHttps
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt UploadsBucket.Arn
+              - !Sub ${UploadsBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
 
   # ---------------------------------------------------------------- Site
   # Um unico dominio para o front e a API: o cookie de sessao e SameSite=Strict
@@ -339,6 +412,9 @@ Outputs:
   ApiDirectUrl:
     Description: API sem passar pelo CloudFront (so para diagnostico)
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UploadsBucketName:
+    Description: Bucket privado dos videos enviados pelos colaboradores
+    Value: !Ref UploadsBucket
   FrontendBucketName:
     Description: Bucket onde vao os arquivos do front
     Value: !Ref FrontendBucket

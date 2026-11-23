@@ -3,6 +3,8 @@ package br.edu.utfpr.dicionario.controller;
 import br.edu.utfpr.dicionario.dto.ContributionRequest;
 import br.edu.utfpr.dicionario.dto.ContributionResponse;
 import br.edu.utfpr.dicionario.dto.MyContributionsResponse;
+import br.edu.utfpr.dicionario.dto.UploadRequest;
+import br.edu.utfpr.dicionario.dto.UploadResponse;
 import br.edu.utfpr.dicionario.security.AuthenticatedUser;
 import br.edu.utfpr.dicionario.service.ContributionService;
 import org.springframework.http.HttpStatus;
@@ -32,6 +34,13 @@ public class ContributionController {
     public ResponseEntity<ContributionResponse> submit(@AuthenticationPrincipal AuthenticatedUser user,
                                                        @RequestBody ContributionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(contributionService.submit(user.userId(), request));
+    }
+
+    /** Endereço temporário para o navegador enviar o vídeo direto ao armazenamento. */
+    @PostMapping("/uploads")
+    public UploadResponse prepareUpload(@AuthenticationPrincipal AuthenticatedUser user,
+                                        @RequestBody UploadRequest request) {
+        return contributionService.prepareUpload(user.userId(), request);
     }
 
     @GetMapping("/mine")

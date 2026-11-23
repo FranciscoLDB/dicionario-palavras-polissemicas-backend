@@ -57,14 +57,17 @@ public class ModerationService {
     private final UserRepository users;
     private final EmailSender emailSender;
     private final ObjectMapper objectMapper;
+    private final ContributionFiles files;
     private final Clock clock;
 
     public ModerationService(ContributionRepository contributions, UserRepository users,
-                             EmailSender emailSender, ObjectMapper objectMapper, Clock clock) {
+                             EmailSender emailSender, ObjectMapper objectMapper, ContributionFiles files,
+                             Clock clock) {
         this.contributions = contributions;
         this.users = users;
         this.emailSender = emailSender;
         this.objectMapper = objectMapper;
+        this.files = files;
         this.clock = clock;
     }
 
@@ -194,11 +197,20 @@ public class ModerationService {
         fields.put("reviewedBy", AttributeValue.fromS(actor.getUserId()));
         fields.put("reviewedAt", AttributeValue.fromS(now));
 
+        // Decisão final (aprovar ou rejeitar): o vídeo enviado não é mais necessário
+        // (a versão oficial vai para o YouTube). Marcar para gravação mantém o vídeo.
+        String videoKey = videoKey(sense);
+        boolean finalDecision = Sense.STATUS_APPROVED.equals(newStatus) || STATUS_REJECTED.equals(newStatus);
+        boolean removeVideo = finalDecision && videoKey != null;
+
         if (!contributions.updateSense(wordId, request.version(), senseId, allowedFrom, fields,
-                published, pending, now, actor.getUserId())) {
+                published, pending, now, actor.getUserId(), removeVideo)) {
             throw changed();
         }
         log.info("Moderação: {} (wordId={}, senseId={}, por={})", newStatus, wordId, senseId, actor.getUserId());
+        if (removeVideo) {
+            files.deleteQuietly(videoKey);
+        }
 
         notifyStatus(word, sense, finalText(fields, sense, "title"), newStatus,
                 fields.containsKey("reviewNote") ? fields.get("reviewNote").s() : null);
@@ -267,7 +279,9 @@ public class ModerationService {
             String name = submittedBy == null ? null : names.computeIfAbsent(submittedBy,
                     id -> users.findById(id).map(User::getName).orElse("(conta removida)"));
             info = new AdminContributionInfo(submittedBy, name, text(c, "submittedAt"),
-                    text(c, "type"), text(c, "mode"), text(c, "contactEmail"));
+                    text(c, "type"), text(c, "mode"), text(c, "contactEmail"),
+                    files.viewUrl(text(c, "videoKey")).orElse(null),
+                    text(c, "consentAcceptedAt"), text(c, "consentVersion"));
         }
         return new AdminSenseResponse(senseId, text(sense, "title"), text(sense, "explanation"),
                 text(sense, "example"), text(sense, "grammaticalClass"), text(sense, "category"),
@@ -355,6 +369,15 @@ public class ModerationService {
         } catch (Exception e) {
             throw badRequest("O parâmetro 'cursor' é inválido.");
         }
+    }
+
+    /** Chave do vídeo enviado pelo colaborador, se o sentido tiver um. */
+    static String videoKey(Map<String, AttributeValue> sense) {
+        AttributeValue contribution = sense.get("contribution");
+        if (contribution == null || contribution.m() == null) {
+            return null;
+        }
+        return text(contribution.m(), "videoKey");
     }
 
     private static String text(Map<String, AttributeValue> item, String key) {

@@ -207,7 +207,8 @@ public class ContributionRepository {
      */
     public boolean updateSense(String wordId, long expectedVersion, String senseId,
                                Collection<String> expectedStatuses, Map<String, AttributeValue> senseFields,
-                               int publishedCount, int pendingCount, String now, String actorId) {
+                               int publishedCount, int pendingCount, String now, String actorId,
+                               boolean removeVideoKey) {
         Map<String, String> names = new HashMap<>();
         Map<String, AttributeValue> values = new HashMap<>();
         names.put("#sid", senseId);
@@ -234,14 +235,20 @@ public class ContributionRepository {
         values.put(":version", AttributeValue.fromN(Long.toString(expectedVersion)));
 
         // A palavra fica na fila enquanto houver sentido em aberto, e sai na mesma escrita em que zera.
-        String queue;
+        List<String> removes = new ArrayList<>();
         if (pendingCount > 0) {
             sets.add("moderationQueue = :queue");
             values.put(":queue", AttributeValue.fromS(QUEUE_PENDING));
-            queue = "";
         } else {
-            queue = " REMOVE moderationQueue";
+            removes.add("moderationQueue");
         }
+        // O vídeo enviado é apagado depois da decisão; a referência sai na mesma escrita.
+        if (removeVideoKey) {
+            names.put("#contrib", "contribution");
+            names.put("#vkey", "videoKey");
+            removes.add("senses.#sid.#contrib.#vkey");
+        }
+        String queue = removes.isEmpty() ? "" : " REMOVE " + String.join(", ", removes);
 
         List<String> statusMarkers = new ArrayList<>();
         int s = 0;

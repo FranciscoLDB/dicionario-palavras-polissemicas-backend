@@ -61,7 +61,7 @@ O refresh token vai só no cookie `refreshToken` (`HttpOnly; Secure; SameSite=St
 mvn test
 ```
 
-Os testes de integração sobem um DynamoDB Local em contêiner. **Sem o Docker rodando eles são pulados**, não falham; confira no resumo do Maven se `WordApiIntegrationTest` e `AuthApiIntegrationTest` executaram.
+Os testes de integração sobem um DynamoDB Local e uma MinIO (S3 local, para os vídeos enviados) em contêineres. **Precisam do Docker rodando**; sem ele, falham ao iniciar.
 
 ## Rodar local
 
@@ -78,6 +78,9 @@ Copie `.env.example` para `.env` e preencha. O `.env` não vai para o Git.
 | `EMAIL_PROVIDER`, `EMAIL_FROM` | Opcionais. Padrão `log` (link no console). Na AWS o template define `ses` e o remetente |
 | `JWT_SECRET_PARAMETER` | Só na AWS: nome do parâmetro do SSM com o segredo, usado quando `JWT_SECRET` está vazio |
 | `COOKIE_SECURE` | Opcional, padrão `true`. Com `false` o cookie de refresh trafega por HTTP; usar só em teste local |
+| `S3_ENDPOINT` | `http://localhost:9000` para a MinIO local (vídeos enviados); vazio usa o S3 da AWS |
+| `UPLOADS_BUCKET` | Opcional, padrão `uploads-local`. Bucket dos vídeos; criado sozinho na MinIO |
+| `S3_CORS_ORIGINS` | Opcional, padrão `http://localhost:3000`. Endereço do front que envia os vídeos |
 
 Os comandos abaixo carregam o `.env` no Git Bash com `set -a; . ./.env; set +a`. No PowerShell, defina cada variável com `$env:NOME = "valor"`.
 
@@ -88,6 +91,14 @@ docker run -d --rm --name tcc-dynamodb-local -p 8000:8000 amazon/dynamodb-local
 ```
 
 Os dados ficam em memória: somem quando o contêiner para.
+
+Para o envio de vídeo, suba também a MinIO (S3 local). A imagem oficial `minio/minio` saiu do Docker Hub; a da Bitnami é a mesma MinIO:
+
+```bash
+docker run -d --rm --name tcc-minio -p 9000:9000 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin bitnamilegacy/minio
+```
+
+E defina `S3_ENDPOINT=http://localhost:9000` no `.env`. O bucket é criado quando a API inicia.
 
 ### 3. Seed
 

@@ -7,6 +7,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 
 /**
  * Base dos testes de integração: a aplicação inteira contra um DynamoDB Local em contêiner.
@@ -21,6 +22,16 @@ public abstract class DynamoDbIntegrationTest {
     private static final GenericContainer<?> DYNAMODB = new GenericContainer<>("amazon/dynamodb-local:latest")
             .withExposedPorts(8000)
             .withCommand("-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb");
+
+    /**
+     * MinIO no lugar do S3. A imagem oficial (minio/minio) saiu do Docker Hub; a da Bitnami
+     * (congelada em bitnamilegacy) é a mesma MinIO e valida as assinaturas como o S3.
+     */
+    private static final GenericContainer<?> MINIO = new GenericContainer<>("bitnamilegacy/minio:latest")
+            .withExposedPorts(9000)
+            .withEnv("MINIO_ROOT_USER", "minioadmin")
+            .withEnv("MINIO_ROOT_PASSWORD", "minioadmin")
+            .waitingFor(Wait.forHttp("/minio/health/ready").forPort(9000));
 
     public static boolean dockerDisponivel() {
         try {
@@ -37,6 +48,12 @@ public abstract class DynamoDbIntegrationTest {
             DYNAMODB.start();
             return "http://" + DYNAMODB.getHost() + ":" + DYNAMODB.getMappedPort(8000);
         });
+        // MinIO no lugar do S3 (bucket de vídeos enviados); o bucket é criado pela própria aplicação.
+        registry.add("app.storage.endpoint", () -> {
+            MINIO.start();
+            return "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000);
+        });
+        registry.add("app.storage.uploads-bucket", () -> "uploads-test");
         registry.add("app.dynamodb.words-table", () -> "words-test");
         registry.add("app.dynamodb.users-table", () -> "users-test");
         registry.add("app.dynamodb.tokens-table", () -> "tokens-test");

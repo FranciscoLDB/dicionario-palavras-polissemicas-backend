@@ -50,5 +50,15 @@ app:
       # Local: a senha em SMTP_PASSWORD. AWS: nome do parâmetro SecureString do SSM.
       password: ${SMTP_PASSWORD:}
       password-parameter: ${SMTP_PASSWORD_PARAMETER:}
+  storage:
+    # Bucket privado dos vídeos enviados pelos colaboradores
+    uploads-bucket: ${UPLOADS_BUCKET:uploads-local}
+    # Vazio = S3 da AWS. Para o MinIO local: http://localhost:9000
+    endpoint: ${S3_ENDPOINT:}
+    # Só para o MinIO local (na AWS vale a role do Lambda)
+    access-key: ${S3_ACCESS_KEY:minioadmin}
+    secret-key: ${S3_SECRET_KEY:minioadmin}
+    # Origens do navegador liberadas no bucket local (na AWS o CORS vem do template)
+    cors-origins: ${S3_CORS_ORIGINS:http://localhost:3000}
   # URL base das imagens no CloudFront (ainda não existe)
   images-base-url: ${IMAGES_BASE_URL:}
