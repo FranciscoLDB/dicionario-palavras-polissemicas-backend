@@ -53,6 +53,8 @@ app:
   storage:
     # Bucket privado dos vídeos enviados pelos colaboradores
     uploads-bucket: ${UPLOADS_BUCKET:uploads-local}
+    # Bucket das imagens publicadas dos sentidos (na AWS, lido só pelo CloudFront em /img/*)
+    images-bucket: ${IMAGES_BUCKET:images-local}
     # Vazio = S3 da AWS. Para o MinIO local: http://localhost:9000
     endpoint: ${S3_ENDPOINT:}
     # Só para o MinIO local (na AWS vale a role do Lambda)
@@ -60,5 +62,6 @@ app:
     secret-key: ${S3_SECRET_KEY:minioadmin}
     # Origens do navegador liberadas no bucket local (na AWS o CORS vem do template)
     cors-origins: ${S3_CORS_ORIGINS:http://localhost:3000}
-  # URL base das imagens no CloudFront (ainda não existe)
+  # Endereço base das imagens: imageUrl = <base>/<imageKey> (chaves img/...).
+  # AWS: o próprio site (o CloudFront serve /img/*). Local: http://localhost:9000/images-local
   images-base-url: ${IMAGES_BASE_URL:}

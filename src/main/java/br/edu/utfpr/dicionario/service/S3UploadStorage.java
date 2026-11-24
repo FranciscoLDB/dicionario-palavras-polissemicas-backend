@@ -3,6 +3,7 @@ package br.edu.utfpr.dicionario.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.MetadataDirective;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -15,14 +16,21 @@ import java.util.Optional;
 @Component
 public class S3UploadStorage implements UploadStorage {
 
+    /** A chave da imagem nunca é reaproveitada: o navegador e o CloudFront podem guardar por 1 ano. */
+    static final String IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
     private final S3Client s3;
     private final S3Presigner presigner;
     private final String bucket;
+    private final String imagesBucket;
 
-    public S3UploadStorage(S3Client s3, S3Presigner presigner, @Value("${app.storage.uploads-bucket}") String bucket) {
+    public S3UploadStorage(S3Client s3, S3Presigner presigner,
+                           @Value("${app.storage.uploads-bucket}") String bucket,
+                           @Value("${app.storage.images-bucket}") String imagesBucket) {
         this.s3 = s3;
         this.presigner = presigner;
         this.bucket = bucket;
+        this.imagesBucket = imagesBucket;
     }
 
     @Override
@@ -66,5 +74,19 @@ public class S3UploadStorage implements UploadStorage {
     @Override
     public void delete(String key) {
         s3.deleteObject(r -> r.bucket(bucket).key(key));
+    }
+
+    @Override
+    public void copyToImages(String sourceKey, String imageKey, String contentType) {
+        s3.copyObject(r -> r.sourceBucket(bucket).sourceKey(sourceKey)
+                .destinationBucket(imagesBucket).destinationKey(imageKey)
+                .metadataDirective(MetadataDirective.REPLACE)
+                .contentType(contentType)
+                .cacheControl(IMAGE_CACHE_CONTROL));
+    }
+
+    @Override
+    public void deleteImage(String imageKey) {
+        s3.deleteObject(r -> r.bucket(imagesBucket).key(imageKey));
     }
 }

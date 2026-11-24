@@ -80,7 +80,9 @@ Copie `.env.example` para `.env` e preencha. O `.env` não vai para o Git.
 | `COOKIE_SECURE` | Opcional, padrão `true`. Com `false` o cookie de refresh trafega por HTTP; usar só em teste local |
 | `S3_ENDPOINT` | `http://localhost:9000` para a MinIO local (vídeos enviados); vazio usa o S3 da AWS |
 | `UPLOADS_BUCKET` | Opcional, padrão `uploads-local`. Bucket dos vídeos; criado sozinho na MinIO |
-| `S3_CORS_ORIGINS` | Opcional, padrão `http://localhost:3000`. Endereço do front que envia os vídeos |
+| `S3_CORS_ORIGINS` | Opcional, padrão `http://localhost:3000`. Endereço do front que envia vídeos e imagens |
+| `IMAGES_BUCKET` | Opcional, padrão `images-local`. Bucket das imagens publicadas; criado sozinho na MinIO, com leitura pública |
+| `IMAGES_BASE_URL` | `http://localhost:9000/images-local` no local. Base do `imageUrl` das imagens enviadas; na AWS é o endereço do site |
 
 Os comandos abaixo carregam o `.env` no Git Bash com `set -a; . ./.env; set +a`. No PowerShell, defina cada variável com `$env:NOME = "valor"`.
 
@@ -98,7 +100,7 @@ Para o envio de vídeo, suba também a MinIO (S3 local). A imagem oficial `minio
 docker run -d --rm --name tcc-minio -p 9000:9000 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin bitnamilegacy/minio
 ```
 
-E defina `S3_ENDPOINT=http://localhost:9000` no `.env`. O bucket é criado quando a API inicia.
+E defina `S3_ENDPOINT=http://localhost:9000` e `IMAGES_BASE_URL=http://localhost:9000/images-local` no `.env`. Os buckets (envios e imagens) são criados quando a API inicia.
 
 ### 3. Seed
 

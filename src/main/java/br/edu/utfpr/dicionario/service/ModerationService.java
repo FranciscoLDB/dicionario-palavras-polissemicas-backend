@@ -58,16 +58,18 @@ public class ModerationService {
     private final EmailSender emailSender;
     private final ObjectMapper objectMapper;
     private final ContributionFiles files;
+    private final SenseImages images;
     private final Clock clock;
 
     public ModerationService(ContributionRepository contributions, UserRepository users,
                              EmailSender emailSender, ObjectMapper objectMapper, ContributionFiles files,
-                             Clock clock) {
+                             SenseImages images, Clock clock) {
         this.contributions = contributions;
         this.users = users;
         this.emailSender = emailSender;
         this.objectMapper = objectMapper;
         this.files = files;
+        this.images = images;
         this.clock = clock;
     }
 
@@ -107,7 +109,7 @@ public class ModerationService {
             fields.put("reviewNote", AttributeValue.fromS(note));
         }
         return transition(actorId, wordId, senseId, request, Set.of(Sense.STATUS_PENDING),
-                Sense.STATUS_IN_RECORDING, fields);
+                Sense.STATUS_IN_RECORDING, fields, null);
     }
 
     public AdminWordResponse approve(String actorId, String wordId, String senseId,
@@ -120,10 +122,6 @@ public class ModerationService {
         String explanation = ContributionService.clean(request.explanation());
         String example = ContributionService.clean(request.example());
         String grammaticalClass = ContributionService.clean(request.grammaticalClass());
-        String imageKey = ContributionService.clean(request.imageKey());
-        if (imageKey != null && imageKey.length() > IMAGE_KEY_MAX) {
-            throw badRequest("O campo imageKey deve ter até " + IMAGE_KEY_MAX + " caracteres.");
-        }
 
         Map<String, AttributeValue> fields = new LinkedHashMap<>();
         fields.put("youtubeVideoId", AttributeValue.fromS(videoId));
@@ -132,9 +130,10 @@ public class ModerationService {
         putIfPresent(fields, "explanation", explanation);
         putIfPresent(fields, "example", example);
         putIfPresent(fields, "grammaticalClass", grammaticalClass);
-        putIfPresent(fields, "imageKey", imageKey);
         putIfPresent(fields, "reviewNote", note);
-        return transition(actorId, wordId, senseId, request, OPEN, Sense.STATUS_APPROVED, fields);
+        // Imagem: só muda se for enviada (vazio mantém a atual); ver SenseImages.
+        return transition(actorId, wordId, senseId, request, OPEN, Sense.STATUS_APPROVED, fields,
+                ContributionService.clean(request.imageKey()));
     }
 
     public AdminWordResponse reject(String actorId, String wordId, String senseId,
@@ -147,7 +146,7 @@ public class ModerationService {
         }
         Map<String, AttributeValue> fields = new LinkedHashMap<>();
         fields.put("reviewNote", AttributeValue.fromS(note));
-        return transition(actorId, wordId, senseId, request, OPEN, STATUS_REJECTED, fields);
+        return transition(actorId, wordId, senseId, request, OPEN, STATUS_REJECTED, fields, null);
     }
 
     /**
@@ -157,7 +156,8 @@ public class ModerationService {
      */
     private AdminWordResponse transition(String actorId, String wordId, String senseId,
                                          ModerationActionRequest request, Set<String> allowedFrom,
-                                         String newStatus, Map<String, AttributeValue> extraFields) {
+                                         String newStatus, Map<String, AttributeValue> extraFields,
+                                         String newImageKey) {
         User actor = requireActor(actorId);
         if (request.version() == null) {
             throw badRequest("Informe 'version', a versão da palavra que você está vendo.");
@@ -203,9 +203,28 @@ public class ModerationService {
         boolean finalDecision = Sense.STATUS_APPROVED.equals(newStatus) || STATUS_REJECTED.equals(newStatus);
         boolean removeVideo = finalDecision && videoKey != null;
 
-        if (!contributions.updateSense(wordId, request.version(), senseId, allowedFrom, fields,
-                published, pending, now, actor.getUserId(), removeVideo)) {
+        // Imagem nova: copiada para o bucket de imagens só depois de todas as conferências.
+        String previousImage = text(sense, "imageKey");
+        SenseImages.Resolved image = newImageKey == null ? null
+                : images.resolve(actor.getUserId(), newImageKey, previousImage);
+        if (image != null) {
+            fields.put("imageKey", AttributeValue.fromS(image.key()));
+        }
+
+        boolean saved = false;
+        try {
+            saved = contributions.updateSense(wordId, request.version(), senseId, allowedFrom, fields,
+                    published, pending, now, actor.getUserId(), removeVideo);
+        } finally {
+            if (!saved && image != null) {
+                images.discard(image);
+            }
+        }
+        if (!saved) {
             throw changed();
+        }
+        if (image != null) {
+            images.afterSave(image, previousImage);
         }
         log.info("Moderação: {} (wordId={}, senseId={}, por={})", newStatus, wordId, senseId, actor.getUserId());
         if (removeVideo) {
@@ -286,7 +305,7 @@ public class ModerationService {
         return new AdminSenseResponse(senseId, text(sense, "title"), text(sense, "explanation"),
                 text(sense, "example"), text(sense, "grammaticalClass"), text(sense, "category"),
                 text(sense, "youtubeVideoId"),
-                text(sense, "imageKey"), text(sense, "source"),
+                text(sense, "imageKey"), images.publicUrl(text(sense, "imageKey")), text(sense, "source"),
                 sense.containsKey("order") ? number(sense, "order") : null, text(sense, "status"),
                 text(sense, "reviewedBy"), text(sense, "reviewedAt"), text(sense, "reviewNote"), info);
     }
@@ -297,7 +316,7 @@ public class ModerationService {
      * Relê o autor no banco (decisão 9 de specs/autenticacao.md): admin bloqueado, rebaixado
      * ou removido perde o acesso na hora, sem esperar o access token vencer.
      */
-    User requireActor(String actorId) {
+    public User requireActor(String actorId) {
         return users.findById(actorId)
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE && u.getRole() != null && u.getRole() != Role.USER)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,

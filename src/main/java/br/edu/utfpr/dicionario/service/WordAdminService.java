@@ -43,13 +43,15 @@ public class WordAdminService {
     private final ContributionRepository words;
     private final ModerationService moderation;
     private final ContributionFiles files;
+    private final SenseImages images;
     private final Clock clock;
 
     public WordAdminService(ContributionRepository words, ModerationService moderation, ContributionFiles files,
-                            Clock clock) {
+                            SenseImages images, Clock clock) {
         this.words = words;
         this.moderation = moderation;
         this.files = files;
+        this.images = images;
         this.clock = clock;
     }
 
@@ -72,6 +74,8 @@ public class WordAdminService {
 
         Map<String, AttributeValue> sense = content.toItem(senseId, content.order() == null ? 1 : content.order(),
                 videoId, source);
+        SenseImages.Resolved image = images.resolve(actor.getUserId(), content.imageKey(), null);
+        setImage(sense, image);
         sense.put("status", AttributeValue.fromS(Sense.STATUS_APPROVED));
         sense.put("reviewedBy", AttributeValue.fromS(actor.getUserId()));
         sense.put("reviewedAt", AttributeValue.fromS(now));
@@ -89,10 +93,19 @@ public class WordAdminService {
         word.put("updatedAt", AttributeValue.fromS(now));
         word.put("updatedBy", AttributeValue.fromS(actor.getUserId()));
 
-        if (!words.createWord(word)) {
+        boolean created = false;
+        try {
+            created = words.createWord(word);
+        } finally {
+            if (!created) {
+                images.discard(image);
+            }
+        }
+        if (!created) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A palavra '" + wordId + "' já existe. Acrescente o sentido nela.");
         }
+        images.afterSave(image, null);
         log.info("Cadastro direto: palavra criada (wordId={}, por={})", wordId, actor.getUserId());
         return moderation.toResponse(moderation.requireWord(wordId));
     }
@@ -129,7 +142,10 @@ public class WordAdminService {
         }
         log.info("Cadastro direto: palavra removida (wordId={}, por={})", text(word, "wordId"), actor.getUserId());
         // Vídeos ainda guardados de sugestões desta palavra (sentidos que não chegaram a ser decididos).
-        word.get("senses").m().values().forEach(s -> files.deleteQuietly(ModerationService.videoKey(s.m())));
+        word.get("senses").m().values().forEach(s -> {
+            files.deleteQuietly(ModerationService.videoKey(s.m()));
+            images.deleteQuietly(text(s.m(), "imageKey"));
+        });
     }
 
     // ---------- Sentido ----------
@@ -151,11 +167,14 @@ public class WordAdminService {
         sense.put("status", AttributeValue.fromS(Sense.STATUS_APPROVED));
         sense.put("reviewedBy", AttributeValue.fromS(actor.getUserId()));
         sense.put("reviewedAt", AttributeValue.fromS(clock.instant().toString()));
+        SenseImages.Resolved image = images.resolve(actor.getUserId(), content.imageKey(), null);
+        setImage(sense, image);
         senses.put(senseId, AttributeValue.fromM(sense));
 
         Map<String, AttributeValue> updated = new HashMap<>(word);
         updated.put("senses", AttributeValue.fromM(senses));
-        save(updated, version, actor);
+        save(updated, version, actor, image);
+        images.afterSave(image, null);
         log.info("Cadastro direto: sentido criado (wordId={}, senseId={}, por={})",
                 text(word, "wordId"), senseId, actor.getUserId());
         return moderation.toResponse(moderation.requireWord(text(word, "wordId")));
@@ -192,11 +211,16 @@ public class WordAdminService {
             sense.remove(field);
         }
         sense.putAll(content.toItem(senseId, order, content.videoId(), source));
+        // PUT substitui: imageKey vazio retira a imagem (e a apaga depois da gravação).
+        String previousImage = text(current, "imageKey");
+        SenseImages.Resolved image = images.resolve(actor.getUserId(), content.imageKey(), previousImage);
+        setImage(sense, image);
         senses.put(senseId, AttributeValue.fromM(sense));
 
         Map<String, AttributeValue> updated = new HashMap<>(word);
         updated.put("senses", AttributeValue.fromM(senses));
-        save(updated, version, actor);
+        save(updated, version, actor, image);
+        images.afterSave(image, previousImage);
         log.info("Cadastro direto: sentido editado (wordId={}, senseId={}, por={})",
                 text(word, "wordId"), senseId, actor.getUserId());
         return moderation.toResponse(moderation.requireWord(text(word, "wordId")));
@@ -208,7 +232,9 @@ public class WordAdminService {
         long version = requireVersion(versionParam);
         Map<String, AttributeValue> word = loadAtVersion(wordId, version);
         Map<String, AttributeValue> senses = new HashMap<>(word.get("senses").m());
-        String videoKey = ModerationService.videoKey(requireSense(senses, senseId));
+        Map<String, AttributeValue> removed = requireSense(senses, senseId);
+        String videoKey = ModerationService.videoKey(removed);
+        String imageKey = text(removed, "imageKey");
         senses.remove(senseId);
 
         boolean removeWord = senses.isEmpty();
@@ -226,6 +252,7 @@ public class WordAdminService {
         log.info("Cadastro direto: sentido removido (wordId={}, senseId={}, palavraRemovida={}, por={})",
                 text(word, "wordId"), senseId, removeWord, actor.getUserId());
         files.deleteQuietly(videoKey);
+        images.deleteQuietly(imageKey);
     }
 
     // ---------- Gravação ----------
@@ -234,6 +261,27 @@ public class WordAdminService {
         if (!trySave(word, version, actor)) {
             throw changed();
         }
+    }
+
+    /** Como {@link #save}, apagando a imagem recém-copiada se a gravação não acontecer. */
+    private void save(Map<String, AttributeValue> word, long version, User actor, SenseImages.Resolved image) {
+        boolean saved = false;
+        try {
+            saved = trySave(word, version, actor);
+        } finally {
+            if (!saved) {
+                images.discard(image);
+            }
+        }
+        if (!saved) {
+            throw changed();
+        }
+    }
+
+    /** Troca o imageKey do conteúdo pela chave decidida em {@link SenseImages#resolve}. */
+    private static void setImage(Map<String, AttributeValue> sense, SenseImages.Resolved image) {
+        sense.remove("imageKey");
+        putIfPresent(sense, "imageKey", image.key());
     }
 
     /** Recalcula contadores e fila a partir dos sentidos e grava com a trava de versão. */

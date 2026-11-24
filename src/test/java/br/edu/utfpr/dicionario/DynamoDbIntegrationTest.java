@@ -54,6 +54,12 @@ public abstract class DynamoDbIntegrationTest {
             return "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000);
         });
         registry.add("app.storage.uploads-bucket", () -> "uploads-test");
+        registry.add("app.storage.images-bucket", () -> "images-test");
+        // Imagens lidas direto do MinIO (leitura anônima no bucket), como o CloudFront faz na AWS.
+        registry.add("app.images-base-url", () -> {
+            MINIO.start();
+            return "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000) + "/images-test";
+        });
         registry.add("app.dynamodb.words-table", () -> "words-test");
         registry.add("app.dynamodb.users-table", () -> "users-test");
         registry.add("app.dynamodb.tokens-table", () -> "tokens-test");

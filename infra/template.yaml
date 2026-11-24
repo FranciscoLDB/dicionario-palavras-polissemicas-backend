@@ -79,6 +79,10 @@ Resources:
           STAGE: !Ref Stage
           WORDS_TABLE: !Ref WordsTable
           UPLOADS_BUCKET: !Ref UploadsBucket
+          IMAGES_BUCKET: !Ref ImagesBucket
+          # Imagens saem pelo proprio site (/img/* no CloudFront). Sem FrontendUrl,
+          # a API devolve imageUrl nulo para as imagens enviadas.
+          IMAGES_BASE_URL: !If [HasFrontendUrl, !Ref FrontendUrl, '']
           USERS_TABLE: !Ref UsersTable
           TOKENS_TABLE: !Ref TokensTable
           JWT_SECRET_PARAMETER: !Sub /tcc-dicionario/${Stage}/jwt-secret
@@ -109,6 +113,10 @@ Resources:
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt UploadsBucket.Arn
+            # Imagens dos sentidos: copiar do bucket de envios (PutObject) e apagar.
+            - Effect: Allow
+              Action: [s3:PutObject, s3:DeleteObject]
+              Resource: !Sub ${ImagesBucket.Arn}/*
         # Le apenas o parametro do segredo do JWT. A chave padrao do SSM (aws/ssm)
         # ja permite a decifragem para quem tem acesso ao parametro.
         - SSMParameterReadPolicy:
@@ -281,6 +289,54 @@ Resources:
               Bool:
                 aws:SecureTransport: 'false'
 
+  # Imagens publicadas dos sentidos (RF-ADM-02), em img/<uuid>.<ext>. Privado: so o
+  # CloudFront le, em <site>/img/*. A equipe envia a imagem ao bucket de envios
+  # (endereco assinado) e a API copia para ca ao salvar o sentido; por isso este
+  # bucket nao precisa de CORS. Separado do bucket do front para o deploy do front
+  # (aws s3 sync --delete) nao apagar imagens.
+  ImagesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  ImagesBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ImagesBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: LeituraSomentePeloCloudFrontDesteProjeto
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${ImagesBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
+          - Sid: SomenteHttps
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ImagesBucket.Arn
+              - !Sub ${ImagesBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
   # ---------------------------------------------------------------- Site
   # Um unico dominio para o front e a API: o cookie de sessao e SameSite=Strict
   # e so e enviado se os dois estiverem no mesmo site (ver specs/autenticacao.md).
@@ -376,6 +432,12 @@ Resources:
             OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ''
+          # Mesmo controle de acesso (OAC) do front: assina as leituras do CloudFront
+          - Id: images
+            DomainName: !GetAtt ImagesBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
           - Id: api
             DomainName: !Sub ${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
             CustomOriginConfig:
@@ -401,6 +463,14 @@ Resources:
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             # Repassa cookies, cabecalhos e query string, menos o Host (exigencia do API Gateway)
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+          # /img/*: imagens dos sentidos, com cache (cada imagem tem chave unica).
+          # Sem a funcao de rotas: a chave no bucket ja e o proprio caminho.
+          - PathPattern: /img/*
+            TargetOriginId: images
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
 
 Outputs:
   SiteUrl:
@@ -415,6 +485,9 @@ Outputs:
   UploadsBucketName:
     Description: Bucket privado dos videos enviados pelos colaboradores
     Value: !Ref UploadsBucket
+  ImagesBucketName:
+    Description: Bucket das imagens dos sentidos (servidas em <site>/img/*)
+    Value: !Ref ImagesBucket
   FrontendBucketName:
     Description: Bucket onde vao os arquivos do front
     Value: !Ref FrontendBucket

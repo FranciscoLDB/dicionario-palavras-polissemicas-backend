@@ -9,7 +9,6 @@ import br.edu.utfpr.dicionario.model.Word;
 import br.edu.utfpr.dicionario.repository.WordRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,13 +33,12 @@ public class WordService {
 
     private final WordRepository repository;
     private final ObjectMapper objectMapper;
-    private final String imagesBaseUrl;
+    private final SenseImages images;
 
-    public WordService(WordRepository repository, ObjectMapper objectMapper,
-                       @Value("${app.images-base-url:}") String imagesBaseUrl) {
+    public WordService(WordRepository repository, ObjectMapper objectMapper, SenseImages images) {
         this.repository = repository;
         this.objectMapper = objectMapper;
-        this.imagesBaseUrl = imagesBaseUrl.replaceAll("/+$", "");
+        this.images = images;
     }
 
     /**
@@ -111,18 +109,7 @@ public class WordService {
 
     private SenseResponse toResponse(String senseId, Sense s) {
         return new SenseResponse(senseId, s.getTitle(), s.getExplanation(), s.getExample(),
-                s.getGrammaticalClass(), s.getCategory(), s.getYoutubeVideoId(), imageUrl(s.getImageKey()), s.getSource());
-    }
-
-    /** imageKey que já é uma URL passa direto; chave do S3 depende da URL base das imagens. */
-    private String imageUrl(String imageKey) {
-        if (imageKey == null || imageKey.isBlank()) {
-            return null;
-        }
-        if (imageKey.startsWith("http://") || imageKey.startsWith("https://")) {
-            return imageKey;
-        }
-        return imagesBaseUrl.isBlank() ? null : imagesBaseUrl + "/" + imageKey;
+                s.getGrammaticalClass(), s.getCategory(), s.getYoutubeVideoId(), images.publicUrl(s.getImageKey()), s.getSource());
     }
 
     // O cursor é a chave (no índice por letra) da última palavra entregue, em JSON + Base64,

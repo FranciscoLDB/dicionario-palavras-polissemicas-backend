@@ -20,7 +20,7 @@ import java.net.URI;
 import java.util.List;
 
 /**
- * Clientes do S3 para o bucket de envios.
+ * Clientes do S3 para o bucket de envios e o de imagens.
  * <p>
  * Sem endpoint configurado, usa o S3 da AWS com as credenciais do ambiente (a role no
  * Lambda). Com endpoint, aponta para o MinIO do desenvolvimento local ou dos testes, com
@@ -81,25 +81,40 @@ public class StorageConfig {
     @Bean
     public UploadsBucketInitializer uploadsBucketInitializer(S3Client s3,
                                                              @Value("${app.storage.uploads-bucket}") String bucket,
+                                                             @Value("${app.storage.images-bucket}") String imagesBucket,
                                                              @Value("${app.storage.cors-origins:http://localhost:3000}") List<String> origins) {
-        return new UploadsBucketInitializer(local(), s3, bucket, origins);
+        return new UploadsBucketInitializer(local(), s3, bucket, imagesBucket, origins);
+    }
+
+    private static void createIfMissing(S3Client s3, String bucket) {
+        try {
+            s3.headBucket(r -> r.bucket(bucket));
+        } catch (NoSuchBucketException e) {
+            s3.createBucket(r -> r.bucket(bucket));
+            log.info("Bucket local criado: {}", bucket);
+        }
     }
 
     /** Separado em classe para rodar depois de os clientes existirem, sem atrasar a AWS. */
     public static final class UploadsBucketInitializer {
-        UploadsBucketInitializer(boolean local, S3Client s3, String bucket, List<String> origins) {
+        UploadsBucketInitializer(boolean local, S3Client s3, String bucket, String imagesBucket, List<String> origins) {
             if (!local) {
                 return;
             }
             try {
-                s3.headBucket(r -> r.bucket(bucket));
-            } catch (NoSuchBucketException e) {
-                s3.createBucket(r -> r.bucket(bucket));
-                log.info("Bucket local de envios criado: {}", bucket);
+                createIfMissing(s3, bucket);
+                createIfMissing(s3, imagesBucket);
             } catch (RuntimeException e) {
-                // MinIO fora do ar: a API sobe mesmo assim; só o envio de vídeo falha.
-                log.warn("MinIO indisponível em {}: o envio de vídeo não vai funcionar ({})", bucket, e.toString());
+                // MinIO fora do ar: a API sobe mesmo assim; só o envio de arquivos falha.
+                log.warn("MinIO indisponível em {}: o envio de arquivos não vai funcionar ({})", bucket, e.toString());
                 return;
+            }
+            try {
+                // Imagens publicadas: leitura anônima, como o CloudFront faz na AWS em /img/*.
+                s3.putBucketPolicy(r -> r.bucket(imagesBucket).policy("""
+                        {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},                        "Action":["s3:GetObject"],"Resource":["arn:aws:s3:::%s/*"]}]}""".formatted(imagesBucket)));
+            } catch (RuntimeException e) {
+                log.warn("Leitura pública do bucket local de imagens não aplicada: {}", e.toString());
             }
             try {
                 // O navegador envia direto ao bucket (outro endereço): precisa de CORS para o PUT.

@@ -297,7 +297,7 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         String senseId = sugerir(term);
         // Aprova a sugestão pela moderação para ter um sentido aprovado com dados de contribuição.
         json(adminToken, post("/api/admin/words/" + wordId + "/senses/" + senseId + "/approve"),
-                "{\"version\": " + versao(wordId) + ", \"youtubeVideo\": \"" + VIDEO + "\", \"imageKey\": \"img/a.webp\"}")
+                "{\"version\": " + versao(wordId) + ", \"youtubeVideo\": \"" + VIDEO + "\", \"imageKey\": \"https://placehold.co/20x20.png\"}")
                 .andExpect(status().isOk());
 
         json(adminToken, put("/api/admin/words/" + wordId + "/senses/" + senseId),
