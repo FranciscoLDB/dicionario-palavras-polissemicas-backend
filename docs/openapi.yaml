@@ -1659,6 +1659,7 @@ components:
           type: string
           maxLength: 30
           nullable: true
+          description: Opcional. Ausente ou em branco, o sentido fica sem classe gramatical.
           example: substantivo
         mode:
           type: string

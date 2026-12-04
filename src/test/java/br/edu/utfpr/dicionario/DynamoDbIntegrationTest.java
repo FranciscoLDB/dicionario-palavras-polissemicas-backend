@@ -8,6 +8,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 
 /**
  * Base dos testes de integração: a aplicação inteira contra um DynamoDB Local em contêiner.
@@ -26,12 +27,16 @@ public abstract class DynamoDbIntegrationTest {
     /**
      * MinIO no lugar do S3. A imagem oficial (minio/minio) saiu do Docker Hub; a da Bitnami
      * (congelada em bitnamilegacy) é a mesma MinIO e valida as assinaturas como o S3.
+     * Essa imagem sobe a MinIO, configura, para e sobe de novo: esperar só a saúde pode pegar
+     * a primeira subida, e a aplicação não cria os buckets. Por isso espera o fim da configuração.
      */
     private static final GenericContainer<?> MINIO = new GenericContainer<>("bitnamilegacy/minio:latest")
             .withExposedPorts(9000)
             .withEnv("MINIO_ROOT_USER", "minioadmin")
             .withEnv("MINIO_ROOT_PASSWORD", "minioadmin")
-            .waitingFor(Wait.forHttp("/minio/health/ready").forPort(9000));
+            .waitingFor(new WaitAllStrategy()
+                    .withStrategy(Wait.forLogMessage(".*MinIO setup finished.*", 1))
+                    .withStrategy(Wait.forHttp("/minio/health/ready").forPort(9000)));
 
     public static boolean dockerDisponivel() {
         try {

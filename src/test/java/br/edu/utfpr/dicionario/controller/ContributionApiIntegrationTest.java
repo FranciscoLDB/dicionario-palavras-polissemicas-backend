@@ -163,6 +163,33 @@ class ContributionApiIntegrationTest extends DynamoDbIntegrationTest {
         assertTrue(contributionRepository.findWord(term.toLowerCase()).isEmpty());
     }
 
+    // ---------- Campos opcionais ----------
+
+    @Test
+    void classeGramaticalEhOpcional() throws Exception {
+        String token = token(novoUsuario(true));
+        String semCampo = """
+                {"term": "%s", "title": "Sem classe",
+                 "explanation": "Explicação simples do sentido sugerido.",
+                 "mode": "RECORDING_REQUEST"}
+                """;
+        String vazio = """
+                {"term": "%s", "title": "Classe vazia",
+                 "explanation": "Explicação simples do sentido sugerido.",
+                 "grammaticalClass": "  ", "mode": "RECORDING_REQUEST"}
+                """;
+        for (String modelo : List.of(semCampo, vazio)) {
+            String term = termoNovo();
+            String resposta = sugerir(token, modelo.formatted(term))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            String senseId = JsonPath.read(resposta, "$.senseId");
+            Map<String, AttributeValue> sentido =
+                    palavraNoBanco(term.toLowerCase()).get("senses").m().get(senseId).m();
+            assertFalse(sentido.containsKey("grammaticalClass"));
+        }
+    }
+
     @Test
     void contaBloqueadaRecebe403MesmoComTokenValido() throws Exception {
         User user = novoUsuario(true);
