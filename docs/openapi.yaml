@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Dicionário de Palavras Polissêmicas - API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     API do dicionário de palavras polissêmicas para a Comunidade Surda (TCC UTFPR).
 
@@ -400,10 +400,14 @@ paths:
   /api/contributions/uploads:
     post:
       tags: [Contribuições]
-      summary: Prepara o envio de um vídeo
+      summary: Prepara o envio de um vídeo ou de uma imagem de apoio
       description: |
-        Devolve um endereço temporário (5 minutos) para o navegador enviar o vídeo direto ao
+        Devolve um endereço temporário (5 minutos) para o navegador enviar o arquivo direto ao
         armazenamento, sem passar pela API. Só para conta com e-mail verificado.
+
+        `kind = VIDEO`: vídeo em Libras (MP4, MOV ou WebM, até 100 MB), enviado em `videoKey`.
+        `kind = IMAGE`: imagem de apoio (WebP, PNG ou JPEG, até 2 MB), enviada em `imageKey`.
+        A imagem fica guardada em privado e só é publicada se a moderação decidir usá-la.
 
         Exemplo de envio com `fetch`:
         `fetch(uploadUrl, { method: "PUT", headers, body: arquivo })` (sem `credentials`).
@@ -420,17 +424,19 @@ paths:
               properties:
                 kind:
                   type: string
-                  enum: [VIDEO]
+                  enum: [VIDEO, IMAGE]
                 contentType:
                   type: string
-                  enum: [video/mp4, video/quicktime, video/webm]
-                  description: Tipo do arquivo (`file.type`). `.mov` é `video/quicktime`.
+                  enum: [video/mp4, video/quicktime, video/webm, image/webp, image/png, image/jpeg]
+                  description: |
+                    Tipo do arquivo (`file.type`). `.mov` é `video/quicktime`. Vídeo com
+                    `kind = VIDEO`; imagem com `kind = IMAGE`.
                 sizeBytes:
                   type: integer
                   format: int64
                   minimum: 1
                   maximum: 104857600
-                  description: Tamanho exato do arquivo (`file.size`), até 100 MB.
+                  description: Tamanho exato do arquivo (`file.size`). Vídeo até 100 MB; imagem até 2 MB.
       responses:
         '200':
           description: Endereço de envio pronto
@@ -441,7 +447,9 @@ paths:
                 properties:
                   key:
                     type: string
-                    description: Identificador do vídeo; envie em `videoKey` na sugestão.
+                    description: |
+                      Identificador do arquivo; envie em `videoKey` (vídeo) ou `imageKey` (imagem)
+                      na sugestão.
                     example: incoming/9d61c3d9-c27e-4ea2-a287-98f34e2e6346/1b2c3d4e.mp4
                   uploadUrl:
                     type: string
@@ -794,7 +802,9 @@ paths:
         `source` ausentes ficam como estão.
 
         Não muda o status nem os dados de contribuição e moderação. Sentido aprovado não pode
-        ficar sem vídeo. Vale também para sugestões pendentes (corrigir o texto antes de decidir).
+        ficar sem vídeo. Vale também para sugestões pendentes ou em gravação: é o "salvar
+        alterações" da moderação, para corrigir o texto, o vídeo ou a imagem antes de decidir.
+        Para usar a imagem enviada pela pessoa, mande a `contribution.imageKey` em `imageKey`.
       security:
         - bearerAuth: []
       parameters:
@@ -933,7 +943,9 @@ paths:
                   maxLength: 300
                   description: |
                     Imagem do sentido: a `key` devolvida por `POST /api/admin/uploads/image`
-                    (a API publica a imagem ao aprovar). Ausente mantém a imagem atual.
+                    ou a `contribution.imageKey` (imagem enviada pela pessoa); a API publica a
+                    imagem ao aprovar. Ausente mantém a imagem atual. A imagem enviada pela
+                    pessoa e não usada é apagada na aprovação.
                 reviewNote:
                   type: string
                   maxLength: 300
@@ -1478,7 +1490,8 @@ components:
           maxLength: 300
           description: |
             Imagem do sentido. Valores aceitos: a `key` devolvida por
-            `POST /api/admin/uploads/image` (imagem nova, publicada ao salvar); o `imageKey`
+            `POST /api/admin/uploads/image` (imagem nova, publicada ao salvar); na edição, a
+            `contribution.imageKey` do sentido (imagem enviada pela pessoa); o `imageKey`
             que o sentido já tem (mantém a imagem); ou um endereço `https://`. Na edição,
             ausente retira a imagem. A imagem trocada ou retirada é apagada.
         source:
@@ -1581,6 +1594,17 @@ components:
               type: string
               nullable: true
               description: Versão do texto do termo aceito.
+            imageKey:
+              type: string
+              nullable: true
+              description: |
+                Imagem de apoio enviada pela pessoa, guardada em privado. Para publicá-la, mande
+                este valor em `imageKey` na aprovação ou na edição do sentido. `null` sem imagem,
+                depois de usada ou depois da decisão (aprovar ou rejeitar apaga a não usada).
+            imageUrl:
+              type: string
+              nullable: true
+              description: Endereço temporário (5 minutos) da imagem enviada pela pessoa.
 
     AdminWord:
       type: object
@@ -1655,6 +1679,13 @@ components:
           maxLength: 30
           description: Versão do texto do termo mostrado na tela (padrão `v1`).
           example: 2026-11
+        imageKey:
+          type: string
+          nullable: true
+          description: |
+            Opcional, em qualquer modo: imagem de apoio, a `key` devolvida por
+            `POST /api/contributions/uploads` com `kind = IMAGE`. Fica guardada em privado até a
+            decisão da moderação, que pode publicá-la com o sentido.
 
     ContributionCreated:
       type: object

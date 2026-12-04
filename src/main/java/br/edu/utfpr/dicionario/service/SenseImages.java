@@ -27,6 +27,9 @@ import java.util.UUID;
  * 3. Depois da gravação, {@link #afterSave} apaga o envio e a imagem anterior; se a gravação
  *    falhar, {@link #discard} apaga a cópia.
  * Imagem escolhida e não usada fica só em {@code incoming/}, que o bucket limpa em 1 dia.
+ * <p>
+ * A imagem que o colaborador enviou com a sugestão (em {@code contributions/...}, ver
+ * {@link ContributionFiles}) também pode ser publicada: a moderação manda a chave dela.
  */
 @Service
 public class SenseImages {
@@ -59,6 +62,11 @@ public class SenseImages {
         boolean isNew() {
             return uploadedFrom != null;
         }
+
+        /** A imagem publicada é a que veio com a sugestão (e o envio dela será apagado). */
+        boolean usedFrom(String source) {
+            return uploadedFrom != null && uploadedFrom.equals(source);
+        }
     }
 
     public UploadResponse prepareUpload(String actorId, String contentType, Long sizeBytes) {
@@ -70,7 +78,8 @@ public class SenseImages {
         if (sizeBytes == null || sizeBytes < 1 || sizeBytes > IMAGE_MAX_BYTES) {
             throw badRequest("A imagem deve ter até 2 MB.");
         }
-        String key = ContributionFiles.INCOMING_PREFIX + actorId + "/img-" + UUID.randomUUID() + "." + extension;
+        String key = ContributionFiles.INCOMING_PREFIX + actorId + "/" + ContributionFiles.IMAGE_FILE_PREFIX
+                + UUID.randomUUID() + "." + extension;
         URL url = storage.presignUpload(key, type, sizeBytes, ContributionFiles.UPLOAD_VALIDITY);
         Instant expiresAt = clock.instant().plus(ContributionFiles.UPLOAD_VALIDITY);
         return new UploadResponse(key, url.toString(), expiresAt.toString(), Map.of("Content-Type", type));
@@ -88,6 +97,15 @@ public class SenseImages {
      * poder ser apagada com ele.
      */
     public Resolved resolve(String actorId, String raw, String current) {
+        return resolve(actorId, raw, current, null);
+    }
+
+    /**
+     * Como {@link #resolve(String, String, String)}, aceitando também a imagem que o colaborador
+     * enviou com a sugestão ({@code contributionImage}, guardada no bucket de envios): ela é
+     * conferida e copiada para o bucket de imagens como qualquer envio.
+     */
+    public Resolved resolve(String actorId, String raw, String current, String contributionImage) {
         String value = ContributionService.clean(raw);
         if (value == null) {
             return Resolved.NONE;
@@ -98,8 +116,9 @@ public class SenseImages {
         if (value.equals(current) || value.startsWith("https://") || value.startsWith("http://")) {
             return new Resolved(value, null);
         }
-        String prefix = ContributionFiles.INCOMING_PREFIX + actorId + "/img-";
-        if (!value.startsWith(prefix) || value.contains("..")) {
+        String prefix = ContributionFiles.INCOMING_PREFIX + actorId + "/" + ContributionFiles.IMAGE_FILE_PREFIX;
+        boolean fromContribution = value.equals(contributionImage);
+        if (!fromContribution && (!value.startsWith(prefix) || value.contains(".."))) {
             throw badRequest("Imagem inválida. Envie o arquivo de novo.");
         }
         UploadStorage.ObjectInfo info = storage.describe(value)

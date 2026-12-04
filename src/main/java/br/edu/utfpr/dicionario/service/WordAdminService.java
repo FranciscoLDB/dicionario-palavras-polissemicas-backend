@@ -144,6 +144,7 @@ public class WordAdminService {
         // Vídeos ainda guardados de sugestões desta palavra (sentidos que não chegaram a ser decididos).
         word.get("senses").m().values().forEach(s -> {
             files.deleteQuietly(ModerationService.videoKey(s.m()));
+            files.deleteQuietly(ModerationService.contributionImageKey(s.m()));
             images.deleteQuietly(text(s.m(), "imageKey"));
         });
     }
@@ -213,8 +214,16 @@ public class WordAdminService {
         sense.putAll(content.toItem(senseId, order, content.videoId(), source));
         // PUT substitui: imageKey vazio retira a imagem (e a apaga depois da gravação).
         String previousImage = text(current, "imageKey");
-        SenseImages.Resolved image = images.resolve(actor.getUserId(), content.imageKey(), previousImage);
+        String contributionImage = ModerationService.contributionImageKey(current);
+        SenseImages.Resolved image = images.resolve(actor.getUserId(), content.imageKey(), previousImage,
+                contributionImage);
         setImage(sense, image);
+        if (image.usedFrom(contributionImage)) {
+            // A imagem da sugestão virou a do sentido; o envio dela é apagado depois da gravação.
+            Map<String, AttributeValue> contribution = new HashMap<>(current.get("contribution").m());
+            contribution.remove("imageKey");
+            sense.put("contribution", AttributeValue.fromM(contribution));
+        }
         senses.put(senseId, AttributeValue.fromM(sense));
 
         Map<String, AttributeValue> updated = new HashMap<>(word);
@@ -234,6 +243,7 @@ public class WordAdminService {
         Map<String, AttributeValue> senses = new HashMap<>(word.get("senses").m());
         Map<String, AttributeValue> removed = requireSense(senses, senseId);
         String videoKey = ModerationService.videoKey(removed);
+        String contributionImage = ModerationService.contributionImageKey(removed);
         String imageKey = text(removed, "imageKey");
         senses.remove(senseId);
 
@@ -252,6 +262,7 @@ public class WordAdminService {
         log.info("Cadastro direto: sentido removido (wordId={}, senseId={}, palavraRemovida={}, por={})",
                 text(word, "wordId"), senseId, removeWord, actor.getUserId());
         files.deleteQuietly(videoKey);
+        files.deleteQuietly(contributionImage);
         images.deleteQuietly(imageKey);
     }
 

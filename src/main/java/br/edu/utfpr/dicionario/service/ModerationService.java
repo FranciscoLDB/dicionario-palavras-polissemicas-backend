@@ -24,6 +24,7 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
@@ -197,16 +198,24 @@ public class ModerationService {
         fields.put("reviewedBy", AttributeValue.fromS(actor.getUserId()));
         fields.put("reviewedAt", AttributeValue.fromS(now));
 
-        // Decisão final (aprovar ou rejeitar): o vídeo enviado não é mais necessário
-        // (a versão oficial vai para o YouTube). Marcar para gravação mantém o vídeo.
+        // Decisão final (aprovar ou rejeitar): os arquivos enviados não são mais necessários
+        // (o vídeo oficial vai para o YouTube; a imagem, se usada, já foi copiada para o
+        // bucket de imagens). Marcar para gravação mantém os dois.
         String videoKey = videoKey(sense);
+        String contributionImage = contributionImageKey(sense);
         boolean finalDecision = Sense.STATUS_APPROVED.equals(newStatus) || STATUS_REJECTED.equals(newStatus);
-        boolean removeVideo = finalDecision && videoKey != null;
+        List<String> removeFields = new ArrayList<>();
+        if (finalDecision && videoKey != null) {
+            removeFields.add("videoKey");
+        }
+        if (finalDecision && contributionImage != null) {
+            removeFields.add("imageKey");
+        }
 
         // Imagem nova: copiada para o bucket de imagens só depois de todas as conferências.
         String previousImage = text(sense, "imageKey");
         SenseImages.Resolved image = newImageKey == null ? null
-                : images.resolve(actor.getUserId(), newImageKey, previousImage);
+                : images.resolve(actor.getUserId(), newImageKey, previousImage, contributionImage);
         if (image != null) {
             fields.put("imageKey", AttributeValue.fromS(image.key()));
         }
@@ -214,7 +223,7 @@ public class ModerationService {
         boolean saved = false;
         try {
             saved = contributions.updateSense(wordId, request.version(), senseId, allowedFrom, fields,
-                    published, pending, now, actor.getUserId(), removeVideo);
+                    published, pending, now, actor.getUserId(), removeFields);
         } finally {
             if (!saved && image != null) {
                 images.discard(image);
@@ -227,8 +236,11 @@ public class ModerationService {
             images.afterSave(image, previousImage);
         }
         log.info("Moderação: {} (wordId={}, senseId={}, por={})", newStatus, wordId, senseId, actor.getUserId());
-        if (removeVideo) {
+        if (removeFields.contains("videoKey")) {
             files.deleteQuietly(videoKey);
+        }
+        if (removeFields.contains("imageKey")) {
+            files.deleteQuietly(contributionImage);
         }
 
         notifyStatus(word, sense, finalText(fields, sense, "title"), newStatus,
@@ -300,7 +312,8 @@ public class ModerationService {
             info = new AdminContributionInfo(submittedBy, name, text(c, "submittedAt"),
                     text(c, "type"), text(c, "mode"), text(c, "contactEmail"),
                     files.viewUrl(text(c, "videoKey")).orElse(null),
-                    text(c, "consentAcceptedAt"), text(c, "consentVersion"));
+                    text(c, "consentAcceptedAt"), text(c, "consentVersion"),
+                    text(c, "imageKey"), files.viewUrl(text(c, "imageKey")).orElse(null));
         }
         return new AdminSenseResponse(senseId, text(sense, "title"), text(sense, "explanation"),
                 text(sense, "example"), text(sense, "grammaticalClass"), text(sense, "category"),
@@ -392,11 +405,20 @@ public class ModerationService {
 
     /** Chave do vídeo enviado pelo colaborador, se o sentido tiver um. */
     static String videoKey(Map<String, AttributeValue> sense) {
+        return contributionText(sense, "videoKey");
+    }
+
+    /** Chave da imagem de apoio enviada pelo colaborador (privada), se ainda houver. */
+    static String contributionImageKey(Map<String, AttributeValue> sense) {
+        return contributionText(sense, "imageKey");
+    }
+
+    private static String contributionText(Map<String, AttributeValue> sense, String key) {
         AttributeValue contribution = sense.get("contribution");
         if (contribution == null || contribution.m() == null) {
             return null;
         }
-        return text(contribution.m(), "videoKey");
+        return text(contribution.m(), key);
     }
 
     private static String text(Map<String, AttributeValue> item, String key) {

@@ -203,12 +203,14 @@ public class ContributionRepository {
      * esperados; os contadores vêm calculados de quem chama, a partir dessa mesma versão.
      *
      * @param senseFields campos do sentido a gravar (nome → valor)
+     * @param removeContributionFields campos do bloco {@code contribution} a retirar
+     *                                 (ex.: {@code videoKey} depois da decisão)
      * @return false se a palavra mudou desde a leitura ou o sentido não está no status esperado
      */
     public boolean updateSense(String wordId, long expectedVersion, String senseId,
                                Collection<String> expectedStatuses, Map<String, AttributeValue> senseFields,
                                int publishedCount, int pendingCount, String now, String actorId,
-                               boolean removeVideoKey) {
+                               Collection<String> removeContributionFields) {
         Map<String, String> names = new HashMap<>();
         Map<String, AttributeValue> values = new HashMap<>();
         names.put("#sid", senseId);
@@ -242,11 +244,13 @@ public class ContributionRepository {
         } else {
             removes.add("moderationQueue");
         }
-        // O vídeo enviado é apagado depois da decisão; a referência sai na mesma escrita.
-        if (removeVideoKey) {
+        // Arquivos enviados são apagados depois da decisão; as referências saem na mesma escrita.
+        int removed = 0;
+        for (String field : removeContributionFields) {
             names.put("#contrib", "contribution");
-            names.put("#vkey", "videoKey");
-            removes.add("senses.#sid.#contrib.#vkey");
+            names.put("#r" + removed, field);
+            removes.add("senses.#sid.#contrib.#r" + removed);
+            removed++;
         }
         String queue = removes.isEmpty() ? "" : " REMOVE " + String.join(", ", removes);
 

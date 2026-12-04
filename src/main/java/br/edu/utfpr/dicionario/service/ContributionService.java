@@ -124,6 +124,23 @@ public class ContributionService {
             video = new Video(request.videoKey(), finalKey, version == null ? DEFAULT_CONSENT_VERSION : version);
         }
 
+        // Imagem de apoio (opcional): mesmo caminho do vídeo, guardada em privado até a decisão.
+        StoredFile image = null;
+        try {
+            String imageKey = clean(request.imageKey());
+            if (imageKey != null) {
+                String extension = files.checkIncomingImage(userId, imageKey);
+                String finalKey = files.contributionImageKey(wordId, senseId, extension);
+                files.moveToContribution(imageKey, finalKey);
+                image = new StoredFile(imageKey, finalKey);
+            }
+        } catch (RuntimeException e) {
+            if (video != null) {
+                files.deleteQuietly(video.finalKey());
+            }
+            throw e;
+        }
+
         try {
             for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
                 Optional<Map<String, AttributeValue>> existing = contributions.findWord(wordId);
@@ -132,7 +149,7 @@ public class ContributionService {
                         ? ContributionType.NEW_SENSE : ContributionType.NEW_WORD;
                 int order = existing.map(ContributionService::maxOrder).orElse(0) + 1;
                 Map<String, AttributeValue> sense = senseItem(senseId, title, explanation, example, grammaticalClass,
-                        order, user, now, type, request.mode(), video);
+                        order, user, now, type, request.mode(), video, image);
 
                 Outcome outcome = existing.isPresent()
                         ? contributions.addSense(wordId, senseId, sense, now, userId, ref)
@@ -143,9 +160,12 @@ public class ContributionService {
                     case OK -> {
                         log.info("Contribuição recebida (userId={}, wordId={}, senseId={}, type={}, mode={})",
                                 userId, wordId, senseId, type, request.mode());
+                        // A cópia definitiva já está gravada; o original sairia em 1 dia de qualquer forma.
                         if (video != null) {
-                            // A cópia definitiva já está gravada; o original sairia em 1 dia de qualquer forma.
                             files.deleteQuietly(video.incomingKey());
+                        }
+                        if (image != null) {
+                            files.deleteQuietly(image.incomingKey());
                         }
                         notifyReceived(user, existing.map(w -> text(w, "term")).orElse(term), title);
                         return new ContributionResponse(wordId, senseId, type, Sense.STATUS_PENDING);
@@ -159,9 +179,12 @@ public class ContributionService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Não foi possível registrar a sugestão agora. Tente de novo.");
         } catch (RuntimeException e) {
-            // Sugestão não gravada: a cópia definitiva não pertence a nenhum sentido.
+            // Sugestão não gravada: as cópias definitivas não pertencem a nenhum sentido.
             if (video != null) {
                 files.deleteQuietly(video.finalKey());
+            }
+            if (image != null) {
+                files.deleteQuietly(image.finalKey());
             }
             throw e;
         }
@@ -169,6 +192,10 @@ public class ContributionService {
 
     /** Vídeo de uma sugestão: onde o navegador enviou, onde ficou guardado e o termo aceito. */
     private record Video(String incomingKey, String finalKey, String consentVersion) {
+    }
+
+    /** Arquivo de uma sugestão: onde o navegador enviou e onde ficou guardado. */
+    private record StoredFile(String incomingKey, String finalKey) {
     }
 
     private void validate(String term, String title, String explanation, String example,
@@ -246,7 +273,8 @@ public class ContributionService {
 
     private Map<String, AttributeValue> senseItem(String senseId, String title, String explanation, String example,
                                                   String grammaticalClass, int order, User user, String now,
-                                                  ContributionType type, ContributionMode mode, Video video) {
+                                                  ContributionType type, ContributionMode mode, Video video,
+                                                  StoredFile image) {
         Map<String, AttributeValue> contribution = new HashMap<>();
         contribution.put("submittedBy", AttributeValue.fromS(user.getUserId()));
         contribution.put("submittedAt", AttributeValue.fromS(now));
@@ -259,6 +287,11 @@ public class ContributionService {
             // Registro do aceite do termo de autorização de imagem (fica mesmo depois de o vídeo sair).
             contribution.put("consentAcceptedAt", AttributeValue.fromS(now));
             contribution.put("consentVersion", AttributeValue.fromS(video.consentVersion()));
+        }
+        if (image != null) {
+            // Fica no bloco da contribuição (privado), e não no sentido: só vira imagem do
+            // sentido se a moderação decidir usá-la.
+            contribution.put("imageKey", AttributeValue.fromS(image.finalKey()));
         }
 
         Map<String, AttributeValue> sense = new HashMap<>();
