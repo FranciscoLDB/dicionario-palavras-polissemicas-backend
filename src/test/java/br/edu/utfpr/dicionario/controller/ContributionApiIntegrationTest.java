@@ -190,6 +190,47 @@ class ContributionApiIntegrationTest extends DynamoDbIntegrationTest {
         }
     }
 
+    // ---------- Link do YouTube ----------
+
+    @Test
+    void sugestaoComLinkDoYoutubeGuardaOIdEFicaPendente() throws Exception {
+        String token = token(novoUsuario(true));
+        String term = termoNovo();
+        String resposta = sugerir(token, """
+                {"term": "%s", "title": "Com link",
+                 "explanation": "Explicação simples do sentido sugerido.",
+                 "mode": "YOUTUBE_LINK", "youtubeVideo": "https://youtu.be/dQw4w9WgXcQ?t=3",
+                 "consentAccepted": true}
+                """.formatted(term))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String senseId = JsonPath.read(resposta, "$.senseId");
+        Map<String, AttributeValue> sentido =
+                palavraNoBanco(term.toLowerCase()).get("senses").m().get(senseId).m();
+        assertEquals("dQw4w9WgXcQ", sentido.get("youtubeVideoId").s());
+        assertEquals("PENDING", sentido.get("status").s());
+        Map<String, AttributeValue> contribuicao = sentido.get("contribution").m();
+        assertEquals("YOUTUBE_LINK", contribuicao.get("mode").s());
+        assertTrue(contribuicao.containsKey("consentAcceptedAt"));
+        assertFalse(contribuicao.containsKey("videoKey"));
+        // Pendente: a palavra não aparece no site público.
+        mockMvc.perform(get("/api/words/" + term.toLowerCase())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void linkDoYoutubeInvalidoOuSemTermoDaErro400() throws Exception {
+        String token = token(novoUsuario(true));
+        String modelo = """
+                {"term": "%s", "title": "Com link",
+                 "explanation": "Explicação simples do sentido sugerido.",
+                 "mode": "YOUTUBE_LINK", "youtubeVideo": "%s", "consentAccepted": %s}
+                """;
+        sugerir(token, modelo.formatted(termoNovo(), "https://vimeo.com/123", "true"))
+                .andExpect(status().isBadRequest());
+        sugerir(token, modelo.formatted(termoNovo(), "dQw4w9WgXcQ", "false"))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void contaBloqueadaRecebe403MesmoComTokenValido() throws Exception {
         User user = novoUsuario(true);

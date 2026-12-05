@@ -16,6 +16,7 @@ import br.edu.utfpr.dicionario.repository.ContributionRepository;
 import br.edu.utfpr.dicionario.repository.ContributionRepository.Outcome;
 import br.edu.utfpr.dicionario.repository.UserRepository;
 import br.edu.utfpr.dicionario.util.TermNormalizer;
+import br.edu.utfpr.dicionario.util.YoutubeIds;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -120,8 +121,16 @@ public class ContributionService {
             String extension = files.checkIncoming(userId, request.videoKey());
             String finalKey = files.contributionKey(wordId, senseId, extension);
             files.moveToContribution(request.videoKey(), finalKey);
+            video = new Video(request.videoKey(), finalKey);
+        }
+        // Vídeo já publicado no YouTube: só o id é guardado, no próprio sentido (que segue em análise).
+        String youtubeVideoId = request.mode() == ContributionMode.YOUTUBE_LINK
+                ? YoutubeIds.extract(request.youtubeVideo()).orElseThrow()
+                : null;
+        String consentVersion = null;
+        if (request.mode() != ContributionMode.RECORDING_REQUEST) {
             String version = clean(request.consentVersion());
-            video = new Video(request.videoKey(), finalKey, version == null ? DEFAULT_CONSENT_VERSION : version);
+            consentVersion = version == null ? DEFAULT_CONSENT_VERSION : version;
         }
 
         // Imagem de apoio (opcional): mesmo caminho do vídeo, guardada em privado até a decisão.
@@ -149,7 +158,7 @@ public class ContributionService {
                         ? ContributionType.NEW_SENSE : ContributionType.NEW_WORD;
                 int order = existing.map(ContributionService::maxOrder).orElse(0) + 1;
                 Map<String, AttributeValue> sense = senseItem(senseId, title, explanation, example, grammaticalClass,
-                        order, user, now, type, request.mode(), video, image);
+                        order, user, now, type, request.mode(), video, youtubeVideoId, consentVersion, image);
 
                 Outcome outcome = existing.isPresent()
                         ? contributions.addSense(wordId, senseId, sense, now, userId, ref)
@@ -190,8 +199,8 @@ public class ContributionService {
         }
     }
 
-    /** Vídeo de uma sugestão: onde o navegador enviou, onde ficou guardado e o termo aceito. */
-    private record Video(String incomingKey, String finalKey, String consentVersion) {
+    /** Vídeo enviado numa sugestão: onde o navegador enviou e onde ficou guardado. */
+    private record Video(String incomingKey, String finalKey) {
     }
 
     /** Arquivo de uma sugestão: onde o navegador enviou e onde ficou guardado. */
@@ -204,12 +213,16 @@ public class ContributionService {
         validateTerm(term);
         validateSenseTexts(title, explanation, example, grammaticalClass);
         if (mode == null) {
-            throw badRequest("Informe o modo: RECORDING_REQUEST ou VIDEO_UPLOAD.");
+            throw badRequest("Informe o modo: RECORDING_REQUEST, VIDEO_UPLOAD ou YOUTUBE_LINK.");
         }
-        if (mode == ContributionMode.VIDEO_UPLOAD) {
-            if (request.videoKey() == null || request.videoKey().isBlank()) {
-                throw badRequest("Envie o vídeo antes de enviar a sugestão.");
-            }
+        if (mode == ContributionMode.VIDEO_UPLOAD
+                && (request.videoKey() == null || request.videoKey().isBlank())) {
+            throw badRequest("Envie o vídeo antes de enviar a sugestão.");
+        }
+        if (mode == ContributionMode.YOUTUBE_LINK && YoutubeIds.extract(request.youtubeVideo()).isEmpty()) {
+            throw badRequest("Link do vídeo não reconhecido. Use um link do YouTube ou o id de 11 caracteres.");
+        }
+        if (mode != ContributionMode.RECORDING_REQUEST) {
             if (!Boolean.TRUE.equals(request.consentAccepted())) {
                 throw badRequest("Para enviar o vídeo, aceite o termo de autorização de uso de imagem.");
             }
@@ -274,6 +287,7 @@ public class ContributionService {
     private Map<String, AttributeValue> senseItem(String senseId, String title, String explanation, String example,
                                                   String grammaticalClass, int order, User user, String now,
                                                   ContributionType type, ContributionMode mode, Video video,
+                                                  String youtubeVideoId, String consentVersion,
                                                   StoredFile image) {
         Map<String, AttributeValue> contribution = new HashMap<>();
         contribution.put("submittedBy", AttributeValue.fromS(user.getUserId()));
@@ -284,9 +298,11 @@ public class ContributionService {
         contribution.put("contactEmail", AttributeValue.fromS(user.getEmail()));
         if (video != null) {
             contribution.put("videoKey", AttributeValue.fromS(video.finalKey()));
+        }
+        if (consentVersion != null) {
             // Registro do aceite do termo de autorização de imagem (fica mesmo depois de o vídeo sair).
             contribution.put("consentAcceptedAt", AttributeValue.fromS(now));
-            contribution.put("consentVersion", AttributeValue.fromS(video.consentVersion()));
+            contribution.put("consentVersion", AttributeValue.fromS(consentVersion));
         }
         if (image != null) {
             // Fica no bloco da contribuição (privado), e não no sentido: só vira imagem do
@@ -303,6 +319,10 @@ public class ContributionService {
         }
         if (grammaticalClass != null) {
             sense.put("grammaticalClass", AttributeValue.fromS(grammaticalClass));
+        }
+        if (youtubeVideoId != null) {
+            // Só aparece no site se a moderação aprovar; até lá, serve de prévia para a análise.
+            sense.put("youtubeVideoId", AttributeValue.fromS(youtubeVideoId));
         }
         sense.put("source", AttributeValue.fromS(SOURCE_COLLABORATOR));
         sense.put("order", AttributeValue.fromN(Integer.toString(order)));

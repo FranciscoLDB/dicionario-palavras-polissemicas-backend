@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Dicionário de Palavras Polissêmicas - API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     API do dicionário de palavras polissêmicas para a Comunidade Surda (TCC UTFPR).
 
@@ -365,6 +365,11 @@ paths:
 
         O vídeo só é usado pela equipe para analisar e gravar a versão oficial; ele é apagado
         depois da aprovação ou da rejeição.
+
+        **Com link do YouTube (`YOUTUBE_LINK`)**: `youtubeVideo` com o endereço (ou o id de 11
+        caracteres) de um vídeo já publicado e `consentAccepted: true`. O id fica em
+        `youtubeVideoId` do sentido, que continua `PENDING`: a moderação assiste, pode trocar o
+        vídeo e só ao aprovar ele aparece no site.
       security:
         - bearerAuth: []
       requestBody:
@@ -1574,7 +1579,7 @@ components:
               enum: [NEW_WORD, NEW_SENSE]
             mode:
               type: string
-              enum: [RECORDING_REQUEST, VIDEO_UPLOAD]
+              enum: [RECORDING_REQUEST, VIDEO_UPLOAD, YOUTUBE_LINK]
             contactEmail:
               type: string
               format: email
@@ -1663,17 +1668,25 @@ components:
           example: substantivo
         mode:
           type: string
-          enum: [RECORDING_REQUEST, VIDEO_UPLOAD]
+          enum: [RECORDING_REQUEST, VIDEO_UPLOAD, YOUTUBE_LINK]
           description: |
             `RECORDING_REQUEST`: a pessoa pede que a equipe grave o sinal.
             `VIDEO_UPLOAD`: a pessoa envia um vídeo (ver `POST /api/contributions/uploads`).
+            `YOUTUBE_LINK`: a pessoa indica um vídeo já publicado no YouTube (`youtubeVideo`).
         videoKey:
           type: string
           nullable: true
           description: Com `VIDEO_UPLOAD`, a `key` devolvida por `POST /api/contributions/uploads`.
         consentAccepted:
           type: boolean
-          description: Com `VIDEO_UPLOAD`, precisa ser `true` (termo de autorização de imagem aceito).
+          description: |
+            Com `VIDEO_UPLOAD` ou `YOUTUBE_LINK`, precisa ser `true` (termo de autorização de
+            imagem aceito).
+        youtubeVideo:
+          type: string
+          nullable: true
+          description: Com `YOUTUBE_LINK`, o endereço do vídeo no YouTube ou o id de 11 caracteres.
+          example: https://youtu.be/dQw4w9WgXcQ
         consentVersion:
           type: string
           nullable: true
