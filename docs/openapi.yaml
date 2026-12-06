@@ -569,8 +569,9 @@ paths:
       tags: [Moderação]
       summary: Contagem das sugestões por situação
       description: |
-        Quantos sentidos sugeridos estão em cada situação. Sentidos cadastrados pela equipe ou
-        pelo seed não entram. Usado nas abas do painel de moderação.
+        Quantos sentidos estão em cada situação. Pendentes, em gravação e rejeitados só existem
+        em sugestões; `approved` inclui também os sentidos da base inicial (seed) e os cadastrados
+        direto pela equipe. Usado nas abas do painel de moderação.
       security:
         - bearerAuth: []
       responses:
@@ -601,11 +602,13 @@ paths:
   /api/admin/moderation/senses:
     get:
       tags: [Moderação]
-      summary: Sentidos sugeridos em uma situação
+      summary: Sentidos em uma situação
       description: |
-        Uma linha por sentido sugerido, na situação pedida. `PENDING` e `IN_RECORDING` vêm do envio
-        mais antigo para o mais novo; `APPROVED` e `REJECTED`, da decisão mais recente para a mais
-        antiga. Para revisar, abra o detalhe da palavra (`GET /api/admin/words/{wordId}`).
+        Uma linha por sentido, na situação pedida. `PENDING` e `IN_RECORDING` vêm do envio mais
+        antigo para o mais novo; `APPROVED` e `REJECTED`, da decisão mais recente para a mais
+        antiga. `APPROVED` inclui os sentidos da base inicial e os cadastrados pela equipe, que não
+        têm decisão registrada e vêm por último, em ordem de palavra. Para revisar ou editar, abra
+        o detalhe da palavra (`GET /api/admin/words/{wordId}`).
       security:
         - bearerAuth: []
       parameters:
@@ -615,6 +618,16 @@ paths:
           schema:
             type: string
             enum: [PENDING, IN_RECORDING, APPROVED, REJECTED]
+        - name: q
+          in: query
+          required: false
+          description: |
+            Filtra pela palavra ou pelo nome do sentido (trecho, sem diferenciar acentos e
+            maiúsculas). Até 80 caracteres.
+          schema:
+            type: string
+            maxLength: 80
+            example: banco
         - name: limit
           in: query
           required: false
@@ -656,9 +669,13 @@ paths:
                         status:
                           type: string
                           enum: [PENDING, IN_RECORDING, APPROVED, REJECTED]
+                        source:
+                          type: string
+                          enum: [INES, EQUIPE, COLABORADOR]
                         submitterName:
                           type: string
                           nullable: true
+                          description: Vazio em sentido sem sugestão (base inicial ou equipe).
                           example: Ana Souza
                         submittedAt:
                           type: string

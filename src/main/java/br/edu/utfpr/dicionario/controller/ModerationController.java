@@ -45,9 +45,10 @@ public class ModerationController {
     @GetMapping("/moderation/senses")
     public ModerationSensesResponse senses(@AuthenticationPrincipal AuthenticatedUser actor,
                                            @RequestParam(required = false) String status,
+                                           @RequestParam(required = false) String q,
                                            @RequestParam(defaultValue = "" + ModerationService.DEFAULT_LIMIT) int limit,
                                            @RequestParam(required = false) String cursor) {
-        return moderationService.senses(actor.userId(), status, limit, cursor);
+        return moderationService.senses(actor.userId(), status, q, limit, cursor);
     }
 
     @GetMapping("/words/{wordId}")

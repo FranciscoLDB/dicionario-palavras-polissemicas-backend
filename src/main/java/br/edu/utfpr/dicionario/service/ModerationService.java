@@ -15,6 +15,7 @@ import br.edu.utfpr.dicionario.model.User;
 import br.edu.utfpr.dicionario.model.UserStatus;
 import br.edu.utfpr.dicionario.repository.ContributionRepository;
 import br.edu.utfpr.dicionario.repository.UserRepository;
+import br.edu.utfpr.dicionario.util.TermNormalizer;
 import br.edu.utfpr.dicionario.util.YoutubeIds;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,6 +51,7 @@ public class ModerationService {
     static final int REVIEW_NOTE_MIN = 5;
     static final int REVIEW_NOTE_MAX = 300;
     static final int IMAGE_KEY_MAX = 300;
+    static final int SEARCH_MAX = 80;
 
     public static final String STATUS_REJECTED = "REJECTED";
     private static final Set<String> OPEN = Set.of(Sense.STATUS_PENDING, Sense.STATUS_IN_RECORDING);
@@ -101,12 +103,15 @@ public class ModerationService {
     private static final List<String> TAB_STATUSES = List.of(
             Sense.STATUS_PENDING, Sense.STATUS_IN_RECORDING, Sense.STATUS_APPROVED, STATUS_REJECTED);
 
-    /** Quantos sentidos sugeridos estão em cada situação. */
+    /**
+     * Quantos sentidos estão em cada situação. Pendentes, em gravação e rejeitados só existem em
+     * sugestões; publicados incluem também os da base inicial e os cadastrados pela equipe.
+     */
     public ModerationSummary summary(String actorId) {
         requireActor(actorId);
         Map<String, Integer> counts = new HashMap<>();
         for (Map<String, AttributeValue> word : contributions.scanWordsWithSenses()) {
-            for (Map<String, AttributeValue> sense : contributedSenses(word)) {
+            for (Map<String, AttributeValue> sense : sensesOf(word).values()) {
                 counts.merge(String.valueOf(text(sense, "status")), 1, Integer::sum);
             }
         }
@@ -117,12 +122,15 @@ public class ModerationService {
     }
 
     /**
-     * Sentidos sugeridos em uma situação. Em aberto (pendentes e em gravação): do envio mais
-     * antigo para o mais novo, como a fila. Decididos: da decisão mais recente para a mais antiga.
+     * Sentidos em uma situação (uma aba da moderação). Em aberto (pendentes e em gravação): do
+     * envio mais antigo para o mais novo, como a fila. Decididos: da decisão mais recente para a
+     * mais antiga; os publicados sem decisão registrada (base inicial) vêm depois, pela palavra.
      * O cursor é a posição na lista ordenada; uma decisão entre duas páginas pode repetir ou
-     * pular um item, o que não atrapalha a consulta.
+     * pular um item, o que não atrapalha a consulta. {@code query}, se vier, filtra pela palavra
+     * ou pelo nome do sentido, sem diferenciar acentos e maiúsculas.
      */
-    public ModerationSensesResponse senses(String actorId, String statusParam, int limit, String cursor) {
+    public ModerationSensesResponse senses(String actorId, String statusParam, String query, int limit,
+                                           String cursor) {
         requireActor(actorId);
         String status = statusParam == null ? "" : statusParam.strip().toUpperCase(Locale.ROOT);
         if (!TAB_STATUSES.contains(status)) {
@@ -131,50 +139,71 @@ public class ModerationService {
         if (limit < 1 || limit > MAX_LIMIT) {
             throw badRequest("O parâmetro 'limit' deve estar entre 1 e " + MAX_LIMIT + ".");
         }
+        String search = TermNormalizer.normalize(query);
+        if (search.length() > SEARCH_MAX) {
+            throw badRequest("A busca deve ter até " + SEARCH_MAX + " caracteres.");
+        }
         int offset = decodeOffset(cursor);
 
         record Found(String wordId, String term, String senseId, Map<String, AttributeValue> sense,
-                     String submittedAt) {
+                     Map<String, AttributeValue> contribution) {
+            String submittedAt() {
+                return contribution == null ? null : text(contribution, "submittedAt");
+            }
+
+            String reviewedAt() {
+                return text(sense, "reviewedAt");
+            }
+
+            int order() {
+                return sense.containsKey("order") ? number(sense, "order") : Integer.MAX_VALUE;
+            }
         }
         List<Found> found = new ArrayList<>();
         for (Map<String, AttributeValue> word : contributions.scanWordsWithSenses()) {
-            word.get("senses").m().forEach((senseId, value) -> {
-                Map<String, AttributeValue> sense = value.m();
-                if (sense.containsKey("contribution") && status.equals(text(sense, "status"))) {
+            sensesOf(word).forEach((senseId, sense) -> {
+                if (status.equals(text(sense, "status")) && (search.isEmpty()
+                        || TermNormalizer.normalize(text(word, "term")).contains(search)
+                        || TermNormalizer.normalize(text(sense, "title")).contains(search))) {
+                    AttributeValue c = sense.get("contribution");
                     found.add(new Found(text(word, "wordId"), text(word, "term"), senseId, sense,
-                            text(sense.get("contribution").m(), "submittedAt")));
+                            c == null ? null : c.m()));
                 }
             });
         }
         Comparator<Found> order = OPEN.contains(status)
-                ? Comparator.comparing((Found f) -> String.valueOf(f.submittedAt()))
-                : Comparator.comparing((Found f) -> String.valueOf(text(f.sense(), "reviewedAt"))).reversed();
-        found.sort(order.thenComparing(Found::wordId).thenComparing(Found::senseId));
+                ? Comparator.comparing(Found::submittedAt, Comparator.nullsLast(Comparator.<String>naturalOrder()))
+                : Comparator.comparing(Found::reviewedAt, Comparator.nullsLast(Comparator.<String>reverseOrder()));
+        found.sort(order.thenComparing(Found::wordId).thenComparingInt(Found::order).thenComparing(Found::senseId));
 
         int end = Math.min(found.size(), offset + limit);
         Map<String, String> names = new HashMap<>();
         List<ModerationSenseItem> items = (offset >= found.size() ? List.<Found>of() : found.subList(offset, end))
                 .stream()
                 .map(f -> {
-                    String submittedBy = text(f.sense().get("contribution").m(), "submittedBy");
+                    String submittedBy = f.contribution() == null ? null : text(f.contribution(), "submittedBy");
                     String name = submittedBy == null ? null : names.computeIfAbsent(submittedBy,
                             id -> users.findById(id).map(User::getName).orElse("(conta removida)"));
                     return new ModerationSenseItem(f.wordId(), f.term(), f.senseId(), text(f.sense(), "title"),
-                            status, name, f.submittedAt(), text(f.sense(), "reviewedAt"));
+                            status, text(f.sense(), "source"), name, f.submittedAt(), f.reviewedAt());
                 })
                 .toList();
         return new ModerationSensesResponse(items, end < found.size() ? Integer.toString(end) : null);
     }
 
-    private static List<Map<String, AttributeValue>> contributedSenses(Map<String, AttributeValue> word) {
+    /** Sentidos da palavra por id; vazio se o item não tiver o mapa de sentidos. */
+    private static Map<String, Map<String, AttributeValue>> sensesOf(Map<String, AttributeValue> word) {
         AttributeValue senses = word.get("senses");
         if (senses == null || senses.m() == null) {
-            return List.of();
+            return Map.of();
         }
-        return senses.m().values().stream()
-                .map(AttributeValue::m)
-                .filter(s -> s != null && s.containsKey("contribution"))
-                .toList();
+        Map<String, Map<String, AttributeValue>> result = new LinkedHashMap<>();
+        senses.m().forEach((id, value) -> {
+            if (value.m() != null) {
+                result.put(id, value.m());
+            }
+        });
+        return result;
     }
 
     private static int decodeOffset(String cursor) {

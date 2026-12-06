@@ -324,6 +324,71 @@ class ModerationApiIntegrationTest extends DynamoDbIntegrationTest {
     }
 
     @Test
+    void publicadasIncluemSentidosSemSugestao() throws Exception {
+        int publicadosAntes = resumo()[2];
+        String term = termoNovo();
+        String body = comoAdmin(post("/api/admin/words").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"term": "%s", "title": "Cadastro da equipe",
+                                 "explanation": "Sentido cadastrado direto, sem sugestão.",
+                                 "youtubeVideo": "%s", "source": "INES"}
+                                """.formatted(term, VIDEO)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String wordId = JsonPath.read(body, "$.wordId");
+        String senseId = JsonPath.read(body, "$.senses[0].senseId");
+        criadas.add(wordId);
+
+        assertEquals(publicadosAntes + 1, resumo()[2]);
+        assertTrue(sentidosCom("APPROVED").contains(senseId));
+        comoAdmin(get("/api/admin/moderation/senses").param("status", "APPROVED").param("limit", "50"))
+                .andExpect(status().isOk());
+        List<String> todos = sentidosCom("APPROVED");
+        assertEquals(todos.size(), new HashSet<>(todos).size(), "a paginação não pode repetir sentidos");
+
+        // Sem quem sugeriu: a origem vem em source.
+        String pagina = "";
+        String cursor = null;
+        do {
+            var request = get("/api/admin/moderation/senses").param("status", "APPROVED").param("limit", "50");
+            if (cursor != null) {
+                request.param("cursor", cursor);
+            }
+            String b = comoAdmin(request).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            if (JsonPath.<List<?>>read(b, "$.items[?(@.senseId == '" + senseId + "')]").size() == 1) {
+                pagina = b;
+            }
+            cursor = JsonPath.read(b, "$.nextCursor");
+        } while (cursor != null);
+        assertEquals(List.of("INES"), JsonPath.read(pagina, "$.items[?(@.senseId == '" + senseId + "')].source"));
+        assertEquals(java.util.Collections.singletonList(null),
+                JsonPath.read(pagina, "$.items[?(@.senseId == '" + senseId + "')].submitterName"));
+    }
+
+    @Test
+    void buscaFiltraPelaPalavraOuPeloNomeDoSentido() throws Exception {
+        Sugestao s = sugerir(termoNovo(), "Pássaro azulado");
+        aprovar(s).andExpect(status().isOk());
+
+        // Pelo trecho da palavra, sem diferenciar maiúsculas.
+        String porPalavra = comoAdmin(get("/api/admin/moderation/senses").param("status", "APPROVED")
+                        .param("q", s.term().substring(0, 9).toUpperCase()).param("limit", "50"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertEquals(List.of(s.senseId()), JsonPath.read(porPalavra, "$.items[*].senseId"));
+
+        // Pelo nome do sentido, sem acento.
+        String porSentido = comoAdmin(get("/api/admin/moderation/senses").param("status", "APPROVED")
+                        .param("q", "passaro azul").param("limit", "50"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(JsonPath.<List<String>>read(porSentido, "$.items[*].senseId").contains(s.senseId()));
+
+        comoAdmin(get("/api/admin/moderation/senses").param("status", "APPROVED")
+                        .param("q", "nada-parecido-com-isso"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        comoAdmin(get("/api/admin/moderation/senses").param("status", "APPROVED").param("q", "x".repeat(81)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void abasRecusamParametrosInvalidos() throws Exception {
         comoAdmin(get("/api/admin/moderation/senses")).andExpect(status().isBadRequest());
         comoAdmin(get("/api/admin/moderation/senses").param("status", "OUTRO")).andExpect(status().isBadRequest());
