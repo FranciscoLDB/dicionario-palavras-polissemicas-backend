@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Dicionário de Palavras Polissêmicas - API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     API do dicionário de palavras polissêmicas para a Comunidade Surda (TCC UTFPR).
 
@@ -554,6 +554,120 @@ paths:
                         lastSubmittedAt:
                           type: string
                           format: date-time
+                  nextCursor:
+                    type: string
+                    nullable: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/admin/moderation/summary:
+    get:
+      tags: [Moderação]
+      summary: Contagem das sugestões por situação
+      description: |
+        Quantos sentidos sugeridos estão em cada situação. Sentidos cadastrados pela equipe ou
+        pelo seed não entram. Usado nas abas do painel de moderação.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Contagens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pending:
+                    type: integer
+                    example: 3
+                  inRecording:
+                    type: integer
+                    example: 1
+                  approved:
+                    type: integer
+                    example: 12
+                  rejected:
+                    type: integer
+                    example: 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/admin/moderation/senses:
+    get:
+      tags: [Moderação]
+      summary: Sentidos sugeridos em uma situação
+      description: |
+        Uma linha por sentido sugerido, na situação pedida. `PENDING` e `IN_RECORDING` vêm do envio
+        mais antigo para o mais novo; `APPROVED` e `REJECTED`, da decisão mais recente para a mais
+        antiga. Para revisar, abra o detalhe da palavra (`GET /api/admin/words/{wordId}`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [PENDING, IN_RECORDING, APPROVED, REJECTED]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: Valor de `nextCursor` da página anterior.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Página da lista
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        wordId:
+                          type: string
+                          example: banco
+                        term:
+                          type: string
+                          example: Banco
+                        senseId:
+                          type: string
+                        title:
+                          type: string
+                          example: Instituição financeira
+                        status:
+                          type: string
+                          enum: [PENDING, IN_RECORDING, APPROVED, REJECTED]
+                        submitterName:
+                          type: string
+                          nullable: true
+                          example: Ana Souza
+                        submittedAt:
+                          type: string
+                          format: date-time
+                        reviewedAt:
+                          type: string
+                          format: date-time
+                          nullable: true
+                          description: Vazio enquanto o sentido está pendente.
                   nextCursor:
                     type: string
                     nullable: true

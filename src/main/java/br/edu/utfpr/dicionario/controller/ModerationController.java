@@ -3,6 +3,8 @@ package br.edu.utfpr.dicionario.controller;
 import br.edu.utfpr.dicionario.dto.AdminWordResponse;
 import br.edu.utfpr.dicionario.dto.ModerationActionRequest;
 import br.edu.utfpr.dicionario.dto.ModerationQueueResponse;
+import br.edu.utfpr.dicionario.dto.ModerationSensesResponse;
+import br.edu.utfpr.dicionario.dto.ModerationSummary;
 import br.edu.utfpr.dicionario.security.AuthenticatedUser;
 import br.edu.utfpr.dicionario.service.ModerationService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,6 +35,19 @@ public class ModerationController {
                                          @RequestParam(defaultValue = "" + ModerationService.DEFAULT_LIMIT) int limit,
                                          @RequestParam(required = false) String cursor) {
         return moderationService.queue(actor.userId(), limit, cursor);
+    }
+
+    @GetMapping("/moderation/summary")
+    public ModerationSummary summary(@AuthenticationPrincipal AuthenticatedUser actor) {
+        return moderationService.summary(actor.userId());
+    }
+
+    @GetMapping("/moderation/senses")
+    public ModerationSensesResponse senses(@AuthenticationPrincipal AuthenticatedUser actor,
+                                           @RequestParam(required = false) String status,
+                                           @RequestParam(defaultValue = "" + ModerationService.DEFAULT_LIMIT) int limit,
+                                           @RequestParam(required = false) String cursor) {
+        return moderationService.senses(actor.userId(), status, limit, cursor);
     }
 
     @GetMapping("/words/{wordId}")

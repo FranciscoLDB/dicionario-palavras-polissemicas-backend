@@ -256,6 +256,89 @@ class ModerationApiIntegrationTest extends DynamoDbIntegrationTest {
         comoAdmin(get("/api/admin/moderation").param("cursor", "nao-e-um-cursor")).andExpect(status().isBadRequest());
     }
 
+    private int[] resumo() throws Exception {
+        String body = comoAdmin(get("/api/admin/moderation/summary")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return new int[]{JsonPath.read(body, "$.pending"), JsonPath.read(body, "$.inRecording"),
+                JsonPath.read(body, "$.approved"), JsonPath.read(body, "$.rejected")};
+    }
+
+    /** Percorre a lista inteira de um status, de 2 em 2, e devolve os senseIds na ordem. */
+    private List<String> sentidosCom(String situacao) throws Exception {
+        List<String> ids = new ArrayList<>();
+        String cursor = null;
+        do {
+            var request = get("/api/admin/moderation/senses").param("status", situacao).param("limit", "2");
+            if (cursor != null) {
+                request.param("cursor", cursor);
+            }
+            String body = comoAdmin(request).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            ids.addAll(JsonPath.<List<String>>read(body, "$.items[*].senseId"));
+            cursor = JsonPath.read(body, "$.nextCursor");
+        } while (cursor != null);
+        return ids;
+    }
+
+    @Test
+    void abasSeparamOsSentidosSugeridosPorStatus() throws Exception {
+        int[] antes = resumo();
+        Sugestao primeira = sugerir(termoNovo(), "Sentido aberto antigo");
+        Sugestao gravacao = sugerir(termoNovo(), "Sentido em gravação");
+        Sugestao aprovada = sugerir(termoNovo(), "Sentido aprovado");
+        Sugestao rejeitada = sugerir(termoNovo(), "Sentido rejeitado");
+        Sugestao ultima = sugerir(termoNovo(), "Sentido aberto novo");
+
+        assertEquals(antes[0] + 5, resumo()[0]);
+
+        marcarParaGravacao(gravacao).andExpect(status().isOk());
+        aprovar(aprovada).andExpect(status().isOk());
+        rejeitar(rejeitada, "Sentido repetido.").andExpect(status().isOk());
+
+        int[] depois = resumo();
+        assertEquals(antes[0] + 2, depois[0]);
+        assertEquals(antes[1] + 1, depois[1]);
+        assertEquals(antes[2] + 1, depois[2]);
+        assertEquals(antes[3] + 1, depois[3]);
+
+        List<String> pendentes = sentidosCom("PENDING");
+        assertTrue(pendentes.indexOf(primeira.senseId()) >= 0);
+        assertTrue(pendentes.indexOf(primeira.senseId()) < pendentes.indexOf(ultima.senseId()),
+                "pendentes vêm do envio mais antigo para o mais novo");
+        assertEquals(pendentes.size(), new HashSet<>(pendentes).size(), "a paginação não pode repetir sentidos");
+        assertFalse(pendentes.contains(gravacao.senseId()));
+
+        assertTrue(sentidosCom("in_recording").contains(gravacao.senseId()));
+        List<String> aprovados = sentidosCom("APPROVED");
+        assertTrue(aprovados.contains(aprovada.senseId()));
+        assertFalse(aprovados.contains(rejeitada.senseId()));
+        assertTrue(sentidosCom("REJECTED").contains(rejeitada.senseId()));
+
+        comoAdmin(get("/api/admin/moderation/senses").param("status", "REJECTED").param("limit", "50"))
+                .andExpect(jsonPath("$.items[?(@.senseId == '" + rejeitada.senseId() + "')].term",
+                        contains(rejeitada.term())))
+                .andExpect(jsonPath("$.items[?(@.senseId == '" + rejeitada.senseId() + "')].submitterName",
+                        contains(rejeitada.autor().getName())))
+                .andExpect(jsonPath("$.items[?(@.senseId == '" + rejeitada.senseId() + "')].status",
+                        contains("REJECTED")));
+    }
+
+    @Test
+    void abasRecusamParametrosInvalidos() throws Exception {
+        comoAdmin(get("/api/admin/moderation/senses")).andExpect(status().isBadRequest());
+        comoAdmin(get("/api/admin/moderation/senses").param("status", "OUTRO")).andExpect(status().isBadRequest());
+        comoAdmin(get("/api/admin/moderation/senses").param("status", "APPROVED").param("limit", "0"))
+                .andExpect(status().isBadRequest());
+        comoAdmin(get("/api/admin/moderation/senses").param("status", "APPROVED").param("cursor", "-1"))
+                .andExpect(status().isBadRequest());
+        Sugestao s = sugerir(termoNovo(), "Sentido");
+        mockMvc.perform(get("/api/admin/moderation/summary").header(HttpHeaders.AUTHORIZATION, "Bearer " + s.autorToken()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/moderation/senses").param("status", "PENDING")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + s.autorToken()))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void detalheMostraOSentidoPendenteComOsDadosDaContribuicao() throws Exception {
         Sugestao s = sugerir(termoNovo(), "Sentido para analisar");

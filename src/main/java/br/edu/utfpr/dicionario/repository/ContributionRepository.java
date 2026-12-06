@@ -198,6 +198,20 @@ public class ContributionRepository {
     }
 
     /**
+     * Todas as palavras, só com {@code wordId}, {@code term} e {@code senses}, para o resumo e o
+     * histórico da moderação. É uma varredura da tabela: aceitável no tamanho do dicionário (algumas
+     * centenas de palavras); se crescer muito, vale um índice próprio para os sentidos decididos.
+     */
+    public List<Map<String, AttributeValue>> scanWordsWithSenses() {
+        List<Map<String, AttributeValue>> items = new ArrayList<>();
+        client.scanPaginator(r -> r.tableName(wordsTable)
+                        .projectionExpression("wordId, term, senses"))
+                .items()
+                .forEach(items::add);
+        return items;
+    }
+
+    /**
      * Altera campos de um sentido e os contadores da palavra em uma única escrita.
      * Só grava se a palavra ainda estiver na versão lida e o sentido em um dos status
      * esperados; os contadores vêm calculados de quem chama, a partir dessa mesma versão.
