@@ -16,7 +16,9 @@ Todas as rotas ficam sob `/api`.
 | `GET /api/words/search?q=bamco` | público | Busca aproximada, até 10 resultados |
 | `POST /api/contributions` | login + e-mail verificado | Sugere palavra ou sentido (fica `PENDING`); por enquanto só `mode: RECORDING_REQUEST` |
 | `GET /api/contributions/mine` | login | Sugestões enviadas pela pessoa, com o status atual |
-| `GET /api/admin/moderation` | ADMIN | Fila: palavras com sentido aguardando decisão (`limit`, `cursor`) |
+| `GET /api/admin/moderation/summary` | ADMIN | Quantidade de sentidos em cada status (as abas da moderação) |
+| `GET /api/admin/moderation/senses?status=PENDING` | ADMIN | Sentidos de um status, um por linha (`q` busca pela palavra ou pelo nome do sentido; `limit`, `cursor`). `APPROVED` inclui os sentidos sem sugestão |
+| `GET /api/admin/moderation` | ADMIN | Fila antiga, por palavra (`limit`, `cursor`); o front não usa mais |
 | `GET /api/admin/words/{wordId}` | ADMIN | Palavra com todos os sentidos, dados da contribuição e `version` |
 | `POST /api/admin/words/{wordId}/senses/{senseId}/start-recording` | ADMIN | Marca para gravação (`version`) |
 | `POST /api/admin/words/{wordId}/senses/{senseId}/approve` | ADMIN | Aprova e publica (`version`, `youtubeVideo` obrigatório, textos opcionais) |
@@ -36,15 +38,15 @@ A documentação completa para o front está em `docs/openapi.yaml` (abre em <ht
 | `POST /api/auth/refresh` | cookie | Troca o cookie de refresh por um novo par de tokens (uso único) |
 | `POST /api/auth/logout` | cookie | Invalida o refresh token e apaga o cookie |
 | `GET /api/auth/me` | autenticado | Dados do usuário do token |
-| `GET /api/admin/users?role=USER` | ADMIN | Lista usuários de um perfil (listar `ADMIN` ou `MASTER` é só para o MASTER) |
-| `PATCH /api/admin/users/{id}` | ADMIN | Bloqueia ou desbloqueia (`status`); mudar `role` é só para o MASTER |
+| `GET /api/admin/users?role=USER` | MASTER | Lista usuários de um perfil |
+| `PATCH /api/admin/users/{id}` | MASTER | Bloqueia ou desbloqueia (`status`) e muda o perfil entre `USER` e `ADMIN` (`role`) |
 | `POST /api/admin/admins` | MASTER | Cria um administrador |
 | `DELETE /api/admin/admins/{id}` | MASTER | Remove um administrador |
 
 Rotas autenticadas esperam o cabeçalho `Authorization: Bearer <accessToken>`.
 Qualquer rota que não esteja listada como pública em `SecurityConfig` exige login.
 
-Perfis: `MASTER` > `ADMIN` > `USER`. Um ADMIN só age sobre contas `USER`; o MASTER também sobre `ADMIN`. O MASTER é único, criado pelo seed, e não pode ser alterado, bloqueado nem removido pela API. Bloquear alguém ou mudar seu perfil derruba as sessões dessa pessoa.
+Perfis: `MASTER` > `ADMIN` > `USER`. A gestão de usuários é só do MASTER; o ADMIN modera e cadastra conteúdo, mas recebe `403` em `/api/admin/users/**` e `/api/admin/admins/**`. O MASTER é único, criado pelo seed, e não pode ser alterado, bloqueado nem removido pela API. Bloquear alguém ou mudar seu perfil derruba as sessões dessa pessoa.
 
 O refresh token vai só no cookie `refreshToken` (`HttpOnly; Secure; SameSite=Strict; Path=/api/auth`), nunca no corpo. Reapresentar um refresh token já usado revoga todas as sessões do usuário. Cinco senhas erradas seguidas bloqueiam o login por 15 minutos (resposta 423).
 

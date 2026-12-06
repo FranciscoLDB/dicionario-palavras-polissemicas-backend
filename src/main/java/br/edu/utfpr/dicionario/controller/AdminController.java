@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * Portal de administração. O SecurityConfig já barra quem não é ADMIN ou MASTER em
- * /admin/**; as regras finas (o que cada perfil pode fazer com quem) ficam no AdminService.
+ * Gestão de usuários, só para o MASTER: o SecurityConfig barra os outros perfis nestas rotas
+ * e o AdminService confere de novo no banco, além das regras sobre quem pode ser alterado.
  */
 @RestController
 @RequestMapping("/admin")

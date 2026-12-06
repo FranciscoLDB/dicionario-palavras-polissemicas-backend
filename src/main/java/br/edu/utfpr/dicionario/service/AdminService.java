@@ -22,8 +22,8 @@ import java.util.UUID;
  * Gestão de usuários pelo portal de administração (RF-AUTH-08 e RF-AUTH-09).
  *
  * Regras:
- * - ADMIN lista, bloqueia e desbloqueia apenas contas USER.
- * - MASTER faz o mesmo com ADMIN, cria e remove ADMIN e muda perfis (USER/ADMIN).
+ * - Só o MASTER gerencia usuários: lista, bloqueia e desbloqueia USER e ADMIN, cria e remove
+ *   ADMIN e muda perfis (USER/ADMIN). ADMIN não tem acesso a nada disto.
  * - Ninguém altera, bloqueia ou remove o MASTER pela API.
  */
 @Service
@@ -45,10 +45,7 @@ public class AdminService {
     }
 
     public List<AdminUserResponse> list(String actorId, Role role) {
-        User actor = requireActor(actorId);
-        if (role != Role.USER) {
-            requireMaster(actor);
-        }
+        requireMaster(actorId);
         return users.findByRole(role).stream()
                 .sorted(Comparator.comparing(User::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(AdminUserResponse::from)
@@ -56,8 +53,7 @@ public class AdminService {
     }
 
     public AdminUserResponse createAdmin(String actorId, String name, String email, String password) {
-        User actor = requireActor(actorId);
-        requireMaster(actor);
+        User actor = requireMaster(actorId);
         if (!PasswordPolicy.isValid(password)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, PasswordPolicy.DESCRIPTION);
         }
@@ -83,7 +79,7 @@ public class AdminService {
     }
 
     public AdminUserResponse update(String actorId, String targetId, UserStatus newStatus, Role newRole) {
-        User actor = requireActor(actorId);
+        User actor = requireMaster(actorId);
         if (newStatus == null && newRole == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe 'status' ou 'role'.");
         }
@@ -92,10 +88,6 @@ public class AdminService {
         }
         User target = requireTarget(targetId);
         requireNotMaster(target);
-        if (target.getRole() != Role.USER || newRole != null) {
-            // Mexer em ADMIN, ou mudar o perfil de qualquer pessoa, é só para o MASTER.
-            requireMaster(actor);
-        }
 
         boolean roleChanged = newRole != null && newRole != target.getRole();
         boolean statusChanged = newStatus != null && newStatus != target.getStatus();
@@ -118,8 +110,7 @@ public class AdminService {
     }
 
     public void deleteAdmin(String actorId, String targetId) {
-        User actor = requireActor(actorId);
-        requireMaster(actor);
+        User actor = requireMaster(actorId);
         User target = requireTarget(targetId);
         requireNotMaster(target);
         if (target.getRole() != Role.ADMIN) {
@@ -131,17 +122,12 @@ public class AdminService {
     }
 
     /**
-     * Relê do banco quem está agindo, em vez de confiar no access token: um admin bloqueado
-     * ou rebaixado perde o acesso na hora, sem esperar os 15 minutos do token vencerem.
+     * Relê do banco quem está agindo, em vez de confiar no access token, e exige o MASTER ativo.
      */
-    private User requireActor(String actorId) {
-        User actor = users.findById(actorId)
-                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+    private User requireMaster(String actorId) {
+        return users.findById(actorId)
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE && u.getRole() == Role.MASTER)
                 .orElseThrow(AdminService::forbidden);
-        if (actor.getRole() == Role.USER) {
-            throw forbidden();
-        }
-        return actor;
     }
 
     private User requireTarget(String targetId) {
@@ -149,12 +135,6 @@ public class AdminService {
                 // Ids de usuário são UUIDs; isto impede alcançar os itens de reserva de e-mail.
                 .filter(u -> u.getRole() != null)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
-    }
-
-    private static void requireMaster(User actor) {
-        if (actor.getRole() != Role.MASTER) {
-            throw forbidden();
-        }
     }
 
     private static void requireNotMaster(User target) {

@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Fase 4 de specs/autenticacao.md: portal de administração e regras por perfil. */
+/** Fase 4 de specs/autenticacao.md: gestão de usuários, só para o MASTER. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AdminApiIntegrationTest extends DynamoDbIntegrationTest {
 
@@ -124,29 +124,45 @@ class AdminApiIntegrationTest extends DynamoDbIntegrationTest {
     void adminBloqueadoPerdeOAcessoMesmoComTokenAindaValido() throws Exception {
         User admin = novo(Role.ADMIN);
         String adminToken = accessToken(admin.getEmail());
-        as(adminToken, get("/api/admin/users").param("role", "USER")).andExpect(status().isOk());
+        as(adminToken, get("/api/admin/moderation/summary")).andExpect(status().isOk());
 
         patchUser(masterToken, admin.getUserId(), "{\"status\": \"BLOCKED\"}").andExpect(status().isOk());
 
+        as(adminToken, get("/api/admin/moderation/summary")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminNaoTemAcessoAGestaoDeUsuarios() throws Exception {
+        User user = novo(Role.USER);
+        User outroAdmin = novo(Role.ADMIN);
+        String adminToken = accessToken(novo(Role.ADMIN).getEmail());
+
         as(adminToken, get("/api/admin/users").param("role", "USER")).andExpect(status().isForbidden());
+        as(adminToken, get("/api/admin/users").param("role", "ADMIN")).andExpect(status().isForbidden());
+        patchUser(adminToken, user.getUserId(), "{\"status\": \"BLOCKED\"}").andExpect(status().isForbidden());
+        patchUser(adminToken, outroAdmin.getUserId(), "{\"status\": \"BLOCKED\"}").andExpect(status().isForbidden());
+        patchUser(adminToken, masterId, "{\"status\": \"BLOCKED\"}").andExpect(status().isForbidden());
+        createAdmin(adminToken, novoEmail(), PASSWORD).andExpect(status().isForbidden());
+        as(adminToken, delete("/api/admin/admins/" + outroAdmin.getUserId())).andExpect(status().isForbidden());
+
+        assertEquals(UserStatus.ACTIVE, userRepository.findById(user.getUserId()).orElseThrow().getStatus());
+        assertTrue(userRepository.findById(outroAdmin.getUserId()).isPresent());
     }
 
     // ---------- Listagem ----------
 
     @Test
-    void adminListaUsuariosMasSoOMasterListaAdmins() throws Exception {
+    void masterListaUsuariosEAdmins() throws Exception {
         User user = novo(Role.USER);
         User admin = novo(Role.ADMIN);
-        String adminToken = accessToken(admin.getEmail());
 
-        String body = as(adminToken, get("/api/admin/users").param("role", "USER"))
+        String body = as(masterToken, get("/api/admin/users").param("role", "USER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].userId", hasItem(user.getUserId())))
                 .andExpect(jsonPath("$[*].userId", not(hasItem(admin.getUserId()))))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertFalse(body.contains("passwordHash") || body.contains("EMAIL#"));
 
-        as(adminToken, get("/api/admin/users").param("role", "ADMIN")).andExpect(status().isForbidden());
         as(masterToken, get("/api/admin/users").param("role", "ADMIN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].userId", hasItem(admin.getUserId())));
@@ -169,8 +185,8 @@ class AdminApiIntegrationTest extends DynamoDbIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.emailVerified").value(true));
 
-        // O novo admin loga e entra no portal
-        as(accessToken(email), get("/api/admin/users").param("role", "USER")).andExpect(status().isOk());
+        // O novo admin loga e entra na moderação
+        as(accessToken(email), get("/api/admin/moderation/summary")).andExpect(status().isOk());
         assertEquals(masterId, userRepository.findByEmail(email).orElseThrow().getCreatedBy());
     }
 
@@ -187,31 +203,19 @@ class AdminApiIntegrationTest extends DynamoDbIntegrationTest {
     // ---------- Bloquear ----------
 
     @Test
-    void adminBloqueiaEDesbloqueiaUsuarioEAsSessoesCaem() throws Exception {
+    void masterBloqueiaEDesbloqueiaUsuarioEAsSessoesCaem() throws Exception {
         User user = novo(Role.USER);
         Cookie refresh = login(user.getEmail()).getResponse().getCookie("refreshToken");
-        String adminToken = accessToken(novo(Role.ADMIN).getEmail());
 
-        patchUser(adminToken, user.getUserId(), "{\"status\": \"BLOCKED\"}")
+        patchUser(masterToken, user.getUserId(), "{\"status\": \"BLOCKED\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("BLOCKED"));
 
         mockMvc.perform(post("/api/auth/refresh").cookie(refresh)).andExpect(status().isUnauthorized());
         assertEquals(403, login(user.getEmail()).getResponse().getStatus());
 
-        patchUser(adminToken, user.getUserId(), "{\"status\": \"ACTIVE\"}").andExpect(status().isOk());
+        patchUser(masterToken, user.getUserId(), "{\"status\": \"ACTIVE\"}").andExpect(status().isOk());
         assertEquals(200, login(user.getEmail()).getResponse().getStatus());
-    }
-
-    @Test
-    void adminNaoBloqueiaOutroAdminNemOMaster() throws Exception {
-        User outroAdmin = novo(Role.ADMIN);
-        String adminToken = accessToken(novo(Role.ADMIN).getEmail());
-
-        patchUser(adminToken, outroAdmin.getUserId(), "{\"status\": \"BLOCKED\"}").andExpect(status().isForbidden());
-        patchUser(adminToken, masterId, "{\"status\": \"BLOCKED\"}").andExpect(status().isForbidden());
-
-        patchUser(masterToken, outroAdmin.getUserId(), "{\"status\": \"BLOCKED\"}").andExpect(status().isOk());
     }
 
     // ---------- Mudar perfil ----------
@@ -228,7 +232,7 @@ class AdminApiIntegrationTest extends DynamoDbIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("ADMIN"));
         // O promovido precisa logar de novo para o perfil entrar no token
-        as(accessToken(user.getEmail()), get("/api/admin/users").param("role", "USER")).andExpect(status().isOk());
+        as(accessToken(user.getEmail()), get("/api/admin/moderation/summary")).andExpect(status().isOk());
     }
 
     @Test

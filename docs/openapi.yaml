@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Dicionário de Palavras Polissêmicas - API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     API do dicionário de palavras polissêmicas para a Comunidade Surda (TCC UTFPR).
 
@@ -49,7 +49,7 @@ tags:
       Criação, edição e remoção de palavras e sentidos pela equipe. Perfis ADMIN e MASTER.
       Toda alteração exige a `version` da palavra.
   - name: Administração
-    description: Gestão de usuários. Perfis ADMIN e MASTER.
+    description: Gestão de usuários. Só o perfil MASTER (ADMIN recebe 403).
   - name: Sistema
 
 paths:
@@ -1145,7 +1145,7 @@ paths:
     get:
       tags: [Administração]
       summary: Lista usuários de um perfil
-      description: ADMIN só pode listar `USER`. Listar `ADMIN` ou `MASTER` é só para o MASTER.
+      description: Só o MASTER, para qualquer perfil (`USER`, `ADMIN` ou `MASTER`).
       security:
         - bearerAuth: []
       parameters:
@@ -1175,8 +1175,8 @@ paths:
       tags: [Administração]
       summary: Bloqueia, desbloqueia ou muda o perfil de um usuário
       description: |
-        Envie só o que quer mudar. ADMIN altera apenas o `status` de contas `USER`. Mudar `role`
-        (entre `USER` e `ADMIN`) e alterar contas `ADMIN` é só para o MASTER. Ninguém altera o MASTER.
+        Só o MASTER. Envie só o que quer mudar: `status` e/ou `role` (entre `USER` e `ADMIN`).
+        Ninguém altera o MASTER.
         Bloquear encerra as sessões da pessoa.
       security:
         - bearerAuth: []
