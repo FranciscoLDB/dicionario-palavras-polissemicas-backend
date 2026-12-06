@@ -343,12 +343,15 @@ class ContributionImageApiIntegrationTest extends DynamoDbIntegrationTest {
         assertTrue(storage.describe(guardadaAprovada).isEmpty());
         assertNull(imagemDaSugestao(aprovada[0], aprovada[1]));
 
+        String[] gravada = sugestaoComImagem(token);
+        String guardadaGravada = imagemDaSugestao(gravada[0], gravada[1]);
+        // Marcar para gravação mantém a imagem.
+        como(adminToken, post("/api/admin/words/" + gravada[0] + "/senses/" + gravada[1] + "/start-recording"),
+                "{\"version\": " + versao(gravada[0]) + "}").andExpect(status().isOk());
+        assertTrue(storage.describe(guardadaGravada).isPresent());
+
         String[] rejeitada = sugestaoComImagem(token);
         String guardadaRejeitada = imagemDaSugestao(rejeitada[0], rejeitada[1]);
-        // Marcar para gravação mantém a imagem.
-        como(adminToken, post("/api/admin/words/" + rejeitada[0] + "/senses/" + rejeitada[1] + "/start-recording"),
-                "{\"version\": " + versao(rejeitada[0]) + "}").andExpect(status().isOk());
-        assertTrue(storage.describe(guardadaRejeitada).isPresent());
         como(adminToken, post("/api/admin/words/" + rejeitada[0] + "/senses/" + rejeitada[1] + "/reject"),
                 "{\"version\": " + versao(rejeitada[0]) + ", \"reviewNote\": \"Imagem sem relação.\"}")
                 .andExpect(status().isOk());

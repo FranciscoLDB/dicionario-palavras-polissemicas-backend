@@ -25,10 +25,10 @@ Todas as rotas ficam sob `/api`.
 | `POST /api/admin/words/{wordId}/senses/{senseId}/reject` | ADMIN | Rejeita (`version`, `reviewNote` obrigatório) |
 | `POST /api/admin/words` | ADMIN | Cria palavra com o primeiro sentido, já aprovado (vídeo obrigatório) |
 | `PATCH /api/admin/words/{wordId}` | ADMIN | Corrige a grafia (mesmo `wordId`) |
-| `DELETE /api/admin/words/{wordId}?version=` | ADMIN | Remove a palavra, se não houver sugestão em aberto |
+| `DELETE /api/admin/words/{wordId}?version=` | MASTER | Remove a palavra, se não houver sugestão em aberto |
 | `POST /api/admin/words/{wordId}/senses` | ADMIN | Acrescenta sentido aprovado |
 | `PUT /api/admin/words/{wordId}/senses/{senseId}` | ADMIN | Substitui o conteúdo do sentido (sem mudar o status) |
-| `DELETE /api/admin/words/{wordId}/senses/{senseId}?version=` | ADMIN | Remove o sentido (e a palavra, se era o último) |
+| `DELETE /api/admin/words/{wordId}/senses/{senseId}?version=` | MASTER | Exclui o sentido em qualquer status, com vídeo e imagem (e a palavra, se era o último) |
 
 A documentação completa para o front está em `docs/openapi.yaml` (abre em <https://editor.swagger.io>).
 | `POST /api/auth/register` | público | Cria uma conta `USER` não verificada e envia o link de verificação (24 h) |

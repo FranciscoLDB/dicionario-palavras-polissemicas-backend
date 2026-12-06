@@ -275,7 +275,10 @@ public class ModerationService {
         }
         Map<String, AttributeValue> fields = new LinkedHashMap<>();
         fields.put("reviewNote", AttributeValue.fromS(note));
-        return transition(actorId, wordId, senseId, request, OPEN, STATUS_REJECTED, fields, null);
+        // Só a partir de PENDING: sentido em gravação já foi aceito para gravar o vídeo e segue
+        // para a aprovação (ou é excluído pelo MASTER), nunca para a rejeição.
+        return transition(actorId, wordId, senseId, request, Set.of(Sense.STATUS_PENDING),
+                STATUS_REJECTED, fields, null);
     }
 
     /**
@@ -462,6 +465,15 @@ public class ModerationService {
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE && u.getRole() != null && u.getRole() != Role.USER)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Você não tem permissão para esta ação."));
+    }
+
+    /** Como {@link #requireActor}, mas só para o MASTER (exclusão de palavras e sentidos). */
+    public User requireMaster(String actorId) {
+        User actor = requireActor(actorId);
+        if (actor.getRole() != Role.MASTER) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Só a conta Master pode excluir.");
+        }
+        return actor;
     }
 
     Map<String, AttributeValue> requireWord(String wordIdParam) {

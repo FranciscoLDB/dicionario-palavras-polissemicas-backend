@@ -7,6 +7,7 @@ import br.edu.utfpr.dicionario.model.UserStatus;
 import br.edu.utfpr.dicionario.repository.ContributionRepository;
 import br.edu.utfpr.dicionario.repository.TablesInitializer;
 import br.edu.utfpr.dicionario.repository.UserRepository;
+import br.edu.utfpr.dicionario.service.MasterSeedService;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -58,6 +59,8 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
     @Autowired
     private UserRepository userRepository;
     @Autowired
+    private MasterSeedService masterSeedService;
+    @Autowired
     private ContributionRepository contributionRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -70,6 +73,8 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
     private final List<String> criadas = new CopyOnWriteArrayList<>();
     private String passwordHash;
     private String adminToken;
+    /** Excluir palavra ou sentido é só do MASTER (o mesmo dos outros testes; o banco é compartilhado). */
+    private String masterToken;
     private User admin;
 
     @BeforeAll
@@ -78,6 +83,8 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         passwordHash = passwordEncoder.encode(PASSWORD);
         admin = novoUsuario(Role.ADMIN);
         adminToken = token(admin);
+        masterSeedService.createIfMissing("Master", "master@teste.local", PASSWORD);
+        masterToken = token(userRepository.findByEmail("master@teste.local").orElseThrow());
     }
 
     @AfterAll
@@ -353,7 +360,7 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         String pendente = sugerir(term);
         assertEquals("PENDING", contributionRepository.findWord(wordId).orElseThrow().get("moderationQueue").s());
 
-        como(adminToken, delete("/api/admin/words/" + wordId + "/senses/" + pendente)
+        como(masterToken, delete("/api/admin/words/" + wordId + "/senses/" + pendente)
                 .param("version", Long.toString(versao(wordId))))
                 .andExpect(status().isNoContent());
 
@@ -363,10 +370,10 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         assertFalse(word.containsKey("moderationQueue"), "sem pendência, a palavra sai da fila");
         assertEquals(1, word.get("senses").m().size());
 
-        como(adminToken, delete("/api/admin/words/" + wordId + "/senses/" + pendente)
+        como(masterToken, delete("/api/admin/words/" + wordId + "/senses/" + pendente)
                 .param("version", Long.toString(versao(wordId))))
                 .andExpect(status().isNotFound());
-        como(adminToken, delete("/api/admin/words/" + wordId + "/senses/" + pendente))
+        como(masterToken, delete("/api/admin/words/" + wordId + "/senses/" + pendente))
                 .andExpect(status().isBadRequest());
     }
 
@@ -377,11 +384,46 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         String body = criar(term, "Único");
         String senseId = JsonPath.read(body, "$.senses[0].senseId");
 
-        como(adminToken, delete("/api/admin/words/" + wordId + "/senses/" + senseId)
+        como(masterToken, delete("/api/admin/words/" + wordId + "/senses/" + senseId)
                 .param("version", Long.toString(versao(wordId))))
                 .andExpect(status().isNoContent());
         assertTrue(contributionRepository.findWord(wordId).isEmpty());
         mockMvc.perform(get("/api/words/" + wordId)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void soOMasterExcluiSentidoEPalavra() throws Exception {
+        String term = termoNovo();
+        String wordId = term.toLowerCase();
+        String senseId = JsonPath.read(criar(term, "Publicado"), "$.senses[0].senseId");
+        long v = versao(wordId);
+
+        como(adminToken, delete("/api/admin/words/" + wordId + "/senses/" + senseId)
+                .param("version", Long.toString(v)))
+                .andExpect(status().isForbidden());
+        como(adminToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(v)))
+                .andExpect(status().isForbidden());
+        assertEquals(v, versao(wordId));
+    }
+
+    @Test
+    void masterExcluiSentidoEmGravacao() throws Exception {
+        String term = termoNovo();
+        String wordId = term.toLowerCase();
+        criar(term, "Publicado");
+        String gravando = sugerir(term);
+        json(adminToken, post("/api/admin/words/" + wordId + "/senses/" + gravando + "/start-recording"),
+                "{\"version\": " + versao(wordId) + "}")
+                .andExpect(status().isOk());
+
+        como(masterToken, delete("/api/admin/words/" + wordId + "/senses/" + gravando)
+                .param("version", Long.toString(versao(wordId))))
+                .andExpect(status().isNoContent());
+
+        Map<String, AttributeValue> word = contributionRepository.findWord(wordId).orElseThrow();
+        assertEquals(1, word.get("senses").m().size());
+        assertEquals("0", word.get("pendingCount").n());
+        assertFalse(word.containsKey("moderationQueue"));
     }
 
     // ---------- Grafia e remoção da palavra ----------
@@ -415,16 +457,16 @@ class WordAdminApiIntegrationTest extends DynamoDbIntegrationTest {
         criar(term, "Publicado");
         String pendente = sugerir(term);
 
-        como(adminToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(versao(wordId))))
+        como(masterToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(versao(wordId))))
                 .andExpect(status().isConflict());
 
         json(adminToken, post("/api/admin/words/" + wordId + "/senses/" + pendente + "/reject"),
                 "{\"version\": " + versao(wordId) + ", \"reviewNote\": \"Fora do escopo.\"}")
                 .andExpect(status().isOk());
         long v = versao(wordId);
-        como(adminToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(v - 1)))
+        como(masterToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(v - 1)))
                 .andExpect(status().isConflict());
-        como(adminToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(v)))
+        como(masterToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(v)))
                 .andExpect(status().isNoContent());
 
         assertTrue(contributionRepository.findWord(wordId).isEmpty());

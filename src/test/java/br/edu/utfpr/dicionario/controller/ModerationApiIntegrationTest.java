@@ -444,6 +444,8 @@ class ModerationApiIntegrationTest extends DynamoDbIntegrationTest {
 
         // Só vale a partir de PENDING.
         marcarParaGravacao(s).andExpect(status().isConflict());
+        // Em gravação não pode ser rejeitado: segue para a aprovação (ou é excluído pelo MASTER).
+        rejeitar(s, "Mudei de ideia.").andExpect(status().isConflict());
         // Continua fora do site público.
         mockMvc.perform(get("/api/words/" + s.wordId())).andExpect(status().isNotFound());
     }

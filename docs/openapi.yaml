@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Dicionário de Palavras Polissêmicas - API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     API do dicionário de palavras polissêmicas para a Comunidade Surda (TCC UTFPR).
 
@@ -759,7 +759,9 @@ paths:
     delete:
       tags: [Cadastro de palavras]
       summary: Remove a palavra inteira
-      description: Só se não houver sugestão aguardando decisão (`pendingCount` = 0); senão `409`.
+      description: |
+        Só o MASTER (ADMIN recebe `403`). Só se não houver sugestão aguardando decisão
+        (`pendingCount` = 0); senão `409`.
       security:
         - bearerAuth: []
       parameters:
@@ -971,8 +973,9 @@ paths:
       tags: [Cadastro de palavras]
       summary: Remove um sentido
       description: |
-        Remove o sentido em qualquer status e ajusta os contadores. Se era o último sentido, a
-        palavra também é removida. Depois, recarregue o detalhe para obter a nova `version`.
+        Só o MASTER (ADMIN recebe `403`). Exclui o sentido da base em qualquer status, com o vídeo
+        e a imagem guardados, e ajusta os contadores. Se era o último sentido, a palavra também é
+        removida. Depois, recarregue o detalhe para obter a nova `version`.
       security:
         - bearerAuth: []
       parameters:
@@ -1105,8 +1108,9 @@ paths:
       tags: [Moderação]
       summary: Rejeita o sentido
       description: |
-        Vale para sentido `PENDING` ou `IN_RECORDING`. O motivo é obrigatório, porque é o que o
-        colaborador lê em "minhas contribuições" e no e-mail.
+        Vale só para sentido `PENDING`: sentido `IN_RECORDING` já foi aceito para gravação e só pode
+        ser aprovado (ou excluído pelo MASTER); rejeitá-lo dá `409`. O motivo é obrigatório,
+        porque é o que o colaborador lê em "minhas contribuições" e no e-mail.
       security:
         - bearerAuth: []
       parameters:

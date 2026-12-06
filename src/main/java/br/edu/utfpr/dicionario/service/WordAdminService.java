@@ -130,7 +130,7 @@ public class WordAdminService {
 
     /** Remove a palavra inteira, desde que não haja sugestão aguardando decisão. */
     public void deleteWord(String actorId, String wordId, Long versionParam) {
-        User actor = moderation.requireActor(actorId);
+        User actor = moderation.requireMaster(actorId);
         long version = requireVersion(versionParam);
         Map<String, AttributeValue> word = loadAtVersion(wordId, version);
         if (number(word, "pendingCount") > 0) {
@@ -236,8 +236,12 @@ public class WordAdminService {
     }
 
     /** Remove o sentido. Se era o último, a palavra também é removida. */
+    /**
+     * Exclui o sentido da base, em qualquer status, com seus arquivos (vídeo e imagem). Só o
+     * MASTER. Remover o último sentido remove a palavra.
+     */
     public void deleteSense(String actorId, String wordId, String senseId, Long versionParam) {
-        User actor = moderation.requireActor(actorId);
+        User actor = moderation.requireMaster(actorId);
         long version = requireVersion(versionParam);
         Map<String, AttributeValue> word = loadAtVersion(wordId, version);
         Map<String, AttributeValue> senses = new HashMap<>(word.get("senses").m());

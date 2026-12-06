@@ -7,6 +7,7 @@ import br.edu.utfpr.dicionario.model.UserStatus;
 import br.edu.utfpr.dicionario.repository.ContributionRepository;
 import br.edu.utfpr.dicionario.repository.TablesInitializer;
 import br.edu.utfpr.dicionario.repository.UserRepository;
+import br.edu.utfpr.dicionario.service.MasterSeedService;
 import br.edu.utfpr.dicionario.service.UploadStorage;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
@@ -63,6 +64,8 @@ class VideoContributionApiIntegrationTest extends DynamoDbIntegrationTest {
     @Autowired
     private UserRepository userRepository;
     @Autowired
+    private MasterSeedService masterSeedService;
+    @Autowired
     private ContributionRepository contributionRepository;
     @Autowired
     private UploadStorage storage;
@@ -78,12 +81,16 @@ class VideoContributionApiIntegrationTest extends DynamoDbIntegrationTest {
     private final List<String> criadas = new CopyOnWriteArrayList<>();
     private String passwordHash;
     private String adminToken;
+    /** Excluir palavra ou sentido é só do MASTER (o mesmo dos outros testes; o banco é compartilhado). */
+    private String masterToken;
 
     @BeforeAll
     void preparar() throws Exception {
         tablesInitializer.createIfMissing();
         passwordHash = passwordEncoder.encode(PASSWORD);
         adminToken = token(novoUsuario(Role.ADMIN, true));
+        masterSeedService.createIfMissing("Master", "master@teste.local", PASSWORD);
+        masterToken = token(userRepository.findByEmail("master@teste.local").orElseThrow());
     }
 
     @AfterAll
@@ -324,7 +331,7 @@ class VideoContributionApiIntegrationTest extends DynamoDbIntegrationTest {
         String outroSentido = JsonPath.read(como(token, post("/api/contributions"),
                 corpoSugestao(outro, videoEnviado(token), true)).andReturn().getResponse().getContentAsString(), "$.senseId");
         String outraChave = sentido(outroId, outroSentido).get("contribution").m().get("videoKey").s();
-        como(adminToken, delete("/api/admin/words/" + outroId + "/senses/" + outroSentido)
+        como(masterToken, delete("/api/admin/words/" + outroId + "/senses/" + outroSentido)
                 .param("version", Long.toString(versao(outroId))), null)
                 .andExpect(status().isNoContent());
         assertTrue(storage.describe(outraChave).isEmpty());

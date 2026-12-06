@@ -7,6 +7,7 @@ import br.edu.utfpr.dicionario.model.UserStatus;
 import br.edu.utfpr.dicionario.repository.ContributionRepository;
 import br.edu.utfpr.dicionario.repository.TablesInitializer;
 import br.edu.utfpr.dicionario.repository.UserRepository;
+import br.edu.utfpr.dicionario.service.MasterSeedService;
 import br.edu.utfpr.dicionario.service.UploadStorage;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
@@ -65,6 +66,8 @@ class SenseImageApiIntegrationTest extends DynamoDbIntegrationTest {
     @Autowired
     private UserRepository userRepository;
     @Autowired
+    private MasterSeedService masterSeedService;
+    @Autowired
     private ContributionRepository contributionRepository;
     @Autowired
     private UploadStorage storage;
@@ -81,6 +84,8 @@ class SenseImageApiIntegrationTest extends DynamoDbIntegrationTest {
     private String passwordHash;
     private User admin;
     private String adminToken;
+    /** Excluir palavra ou sentido é só do MASTER (o mesmo dos outros testes; o banco é compartilhado). */
+    private String masterToken;
 
     @BeforeAll
     void preparar() throws Exception {
@@ -88,6 +93,8 @@ class SenseImageApiIntegrationTest extends DynamoDbIntegrationTest {
         passwordHash = passwordEncoder.encode(PASSWORD);
         admin = novoUsuario(Role.ADMIN);
         adminToken = token(admin);
+        masterSeedService.createIfMissing("Master", "master@teste.local", PASSWORD);
+        masterToken = token(userRepository.findByEmail("master@teste.local").orElseThrow());
     }
 
     @AfterAll
@@ -288,11 +295,11 @@ class SenseImageApiIntegrationTest extends DynamoDbIntegrationTest {
                 "$.senses[?(@.senseId == '" + primeiro + "')].imageUrl");
         String url1 = doPrimeiro.get(0);
 
-        como(adminToken, delete("/api/admin/words/" + wordId + "/senses/" + primeiro)
+        como(masterToken, delete("/api/admin/words/" + wordId + "/senses/" + primeiro)
                 .param("version", Long.toString(versao(wordId))), null).andExpect(status().isNoContent());
         assertNotEquals(200, baixar(url1).statusCode());
 
-        como(adminToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(versao(wordId))), null)
+        como(masterToken, delete("/api/admin/words/" + wordId).param("version", Long.toString(versao(wordId))), null)
                 .andExpect(status().isNoContent());
         for (String url : urls) {
             assertNotEquals(200, baixar(url).statusCode());
